@@ -11,7 +11,7 @@
 <body class="bg-light">
 <?php
 $nav = ['/admin' => '📊 Tổng quan', '/admin/san-pham' => '📚 Sản phẩm', '/admin/danh-muc' => '🗂 Danh mục',
-        '/admin/don-hang' => '🧾 Đơn hàng', '/admin/khach-hang' => '👥 Khách hàng', '/admin/ma-giam-gia' => '🏷 Mã giảm giá',
+        '/admin/don-hang' => '🧾 Đơn hàng', '/admin/khach-hang' => '👥 Khách hàng', '/admin/ma-giam-gia' => '🏷 Mã giảm giá', '/admin/goi-doi-diem' => '🎁 Gói đổi điểm',
         '/admin/nha-cung-cap' => '🚚 Nhà cung cấp', '/admin/hoa-don-nhap' => '📥 Hóa đơn nhập'];
 // Mục tin nhắn kèm huy hiệu số tin khách chưa được đọc
 $unreadChat = (new Chat())->adminUnreadTotal();

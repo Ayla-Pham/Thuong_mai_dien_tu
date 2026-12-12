@@ -50,4 +50,41 @@ class AccountController extends Controller
         }
         redirect('/tai-khoan');
     }
+
+    /** GET /tai-khoan/diem-thuong - hạng thành viên, lịch sử điểm, đổi voucher. */
+    public function points(): void
+    {
+        $sess = require_login();
+        // Token dùng 1 lần cho form đổi quà (mỗi lần tải trang 1 token; giữ tối đa 10 để mở nhiều tab vẫn dùng được)
+        $token = bin2hex(random_bytes(16));
+        $_SESSION['redeem_tokens'] = array_slice([$token => true] + ($_SESSION['redeem_tokens'] ?? []), 0, 10, true);
+        $this->render('account/points', [
+            'title' => 'Điểm thưởng & Hạng thành viên', 'description' => 'Tích điểm Mọt Sách, đổi voucher giảm giá.',
+            'data'  => (new Loyalty())->summary($sess['id']),
+            'redeemToken' => $token,
+        ]);
+    }
+
+    /**
+     * POST /tai-khoan/diem-thuong/doi - đổi điểm lấy voucher riêng.
+     * Chống bấm đúp: token bị XÓA ngay khi nhận request đầu tiên; request lặp mang cùng token sẽ bị từ chối.
+     * (Session PHP khóa theo phiên nên 2 request cùng phiên chạy tuần tự => request sau chắc chắn thấy token đã bị xóa.)
+     * Lớp bảo vệ cuối cùng vẫn là transaction + UPDATE có điều kiện trong Loyalty::redeem().
+     */
+    public function redeem(): void
+    {
+        $sess = require_login();
+        csrf_verify();
+        $token = (string)($_POST['redeem_token'] ?? '');
+        if ($token === '' || empty($_SESSION['redeem_tokens'][$token])) {
+            flash('warning', 'Yêu cầu đổi quà này đã được xử lý. Vui lòng kiểm tra lại danh sách voucher.');
+            redirect('/tai-khoan/diem-thuong');
+        }
+        unset($_SESSION['redeem_tokens'][$token]);
+
+        [$code, $err] = (new Loyalty())->redeem($sess['id'], (int)($_POST['reward_id'] ?? 0));
+        if ($err) flash('danger', $err);
+        else      flash('success', "Đổi quà thành công! Mã của bạn: $code (đã có sẵn trong danh sách voucher ở giỏ hàng).");
+        redirect('/tai-khoan/diem-thuong');
+    }
 }

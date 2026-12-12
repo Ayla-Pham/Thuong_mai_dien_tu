@@ -7,7 +7,8 @@
     <tbody>
     <?php foreach ($coupons as $c): ?>
         <tr>
-            <td><strong><?= e($c['code']) ?></strong></td>
+            <td><strong><?= e($c['code']) ?></strong>
+                <?php if (!empty($c['user_id'])): ?><br><small class="text-muted">🎁 Mã riêng của <?= e($c['owner_name']) ?></small><?php endif; ?></td>
             <td><?= $c['discount_type'] === 'percent' ? (int)$c['discount_value'] . '%' . ($c['max_discount'] ? ' (tối đa ' . money($c['max_discount']) . ')' : '') : money($c['discount_value']) ?></td>
             <td class="text-end"><?= money($c['min_order']) ?></td>
             <td><?= (int)$c['used_count'] ?><?= $c['usage_limit'] !== null ? ' / ' . (int)$c['usage_limit'] : '' ?></td>

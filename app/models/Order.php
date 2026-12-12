@@ -35,7 +35,7 @@ class Order extends Model
             $discount = 0; $couponId = null;
             if ($couponCode) {
                 $coupon = (new Coupon())->findByCode($couponCode, true);
-                [$discount, $err] = Coupon::evaluate($coupon, $subtotal);
+                [$discount, $err] = Coupon::evaluate($coupon, $subtotal, $userId);
                 if ($err) throw new RuntimeException($err);
                 $couponId = (int)$coupon['id'];
                 $this->db->prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?")->execute([$couponId]);
@@ -119,6 +119,7 @@ class Order extends Model
             }
             $this->db->prepare("UPDATE orders SET status = ? WHERE id = ?")->execute([$new, $id]);
             if ($new === 'cancelled') $this->restock($o);
+            if ($new === 'completed') (new Loyalty())->awardOrder($o);   // cộng điểm thưởng (cùng transaction, chống cộng trùng)
             if ($new === 'completed' && $o['payment_method'] === 'cod') {
                 $this->db->prepare("UPDATE orders SET payment_status = 'paid' WHERE id = ?")->execute([$id]);
             }

@@ -108,7 +108,7 @@ class Cart extends Model
 
         if (!empty($_SESSION['coupon'])) {
             $coupon = (new Coupon())->findByCode($_SESSION['coupon']);
-            [$discount, $error] = Coupon::evaluate($coupon, $subtotal);
+            [$discount, $error] = Coupon::evaluate($coupon, $subtotal, auth_user()['id'] ?? null);
             if ($error) { unset($_SESSION['coupon']); $coupon = null; }   // mã không còn hợp lệ -> gỡ
         }
         $shipping = ($subtotal === 0 || $subtotal >= self::FREE_SHIP_FROM) ? 0 : self::SHIP_FEE;

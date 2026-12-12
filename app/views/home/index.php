@@ -10,6 +10,21 @@
     <?php endforeach; endforeach; ?>
 </div>
 
+<?php if ($personalized && $recommended): ?>
+<h2 class="h4 mb-1">✨ Dành riêng cho bạn</h2>
+<p class="text-muted small mb-3">Gợi ý dựa trên những gì bạn đã mua, đã xem và đã tìm kiếm.</p>
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-5">
+    <?php foreach ($recommended as $p): ?><div class="col"><?php include APP_PATH . '/views/partials/product_card.php'; ?></div><?php endforeach; ?>
+</div>
+<?php endif; ?>
+
+<?php if ($recentlyViewed): ?>
+<h2 class="h4 mb-3">🕘 Đã xem gần đây</h2>
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-5">
+    <?php foreach ($recentlyViewed as $p): ?><div class="col"><?php include APP_PATH . '/views/partials/product_card.php'; ?></div><?php endforeach; ?>
+</div>
+<?php endif; ?>
+
 <h2 class="h4 mb-3">🔥 Bán chạy nhất</h2>
 <div class="row row-cols-2 row-cols-md-4 g-3 mb-5">
     <?php foreach ($bestSellers as $p): ?><div class="col"><?php include APP_PATH . '/views/partials/product_card.php'; ?></div><?php endforeach; ?>
