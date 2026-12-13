@@ -13,6 +13,7 @@ class ShopController extends Controller
         $perPage = 9;
 
         [$products, $total] = (new Product())->search($filters, $page, $perPage);
+        if ($filters['q'] !== '' && $page === 1) (new Recommender())->trackSearch($filters['q']);   // ghi nhận để gợi ý cá nhân hóa
         $cat = new Category();
 
         $this->render('shop/index', [
@@ -40,6 +41,8 @@ class ShopController extends Controller
         $user = auth_user();
         $reviews = new Review();
         $canReview = $user && $reviews->hasPurchased($user['id'], (int)$product['id']);
+        $rec = new Recommender();
+        $rec->trackView((int)$product['id']);   // ghi nhận lượt xem để gợi ý cá nhân hóa
 
         $this->render('shop/show', [
             'canReview'      => $canReview,
@@ -74,7 +77,8 @@ class ShopController extends Controller
         if (mb_strlen($comment) > 500)   { flash('danger', 'Nhận xét tối đa 500 ký tự.'); redirect($back . '#danh-gia'); }
 
         $reviews->save($user['id'], (int)$product['id'], $rating, $comment !== '' ? $comment : null);
-        flash('success', 'Cảm ơn bạn đã đánh giá sản phẩm!');
+        $bonus = (new Loyalty())->awardReview($user['id'], (int)$product['id'], $product['name']);   // chỉ lần đầu mới có điểm
+        flash('success', 'Cảm ơn bạn đã đánh giá sản phẩm!' . ($bonus ? " Bạn được cộng +$bonus điểm thưởng." : ''));
         redirect($back . '#danh-gia');
     }
 

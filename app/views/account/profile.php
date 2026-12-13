@@ -1,4 +1,10 @@
 <h1 class="h4 mb-3">Tài khoản của tôi</h1>
+<?php $tier = Loyalty::tier((int)($user['lifetime_points'] ?? 0)); ?>
+<a href="<?= url('/tai-khoan/diem-thuong') ?>" class="card card-body mb-4 text-decoration-none d-flex flex-row justify-content-between align-items-center">
+    <span>Hạng thành viên: <strong><?= $tier['current']['icon'] ?> <?= e($tier['current']['name']) ?></strong>
+        · <strong class="text-primary"><?= number_format((int)($user['points'] ?? 0), 0, ',', '.') ?></strong> điểm</span>
+    <span class="btn btn-sm btn-primary">🎁 Điểm thưởng & đổi voucher →</span>
+</a>
 <div class="row g-4">
     <div class="col-md-6">
         <form method="post" action="<?= url('/tai-khoan') ?>" class="card card-body">

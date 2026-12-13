@@ -50,6 +50,12 @@ $router->post('/admin/ma-giam-gia', 'AdminCouponController@store');
 $router->get('/admin/ma-giam-gia/{id}/sua', 'AdminCouponController@edit');
 $router->post('/admin/ma-giam-gia/{id}', 'AdminCouponController@update');
 $router->post('/admin/ma-giam-gia/{id}/xoa', 'AdminCouponController@delete');
+$router->get('/admin/goi-doi-diem', 'AdminRewardController@index');
+$router->get('/admin/goi-doi-diem/them', 'AdminRewardController@create');
+$router->post('/admin/goi-doi-diem', 'AdminRewardController@store');
+$router->get('/admin/goi-doi-diem/{id}/sua', 'AdminRewardController@edit');
+$router->post('/admin/goi-doi-diem/{id}', 'AdminRewardController@update');
+$router->post('/admin/goi-doi-diem/{id}/xoa', 'AdminRewardController@delete');
 
 // --- Tài khoản ---
 $router->get('/dang-ky', 'AuthController@showRegister');
@@ -60,6 +66,8 @@ $router->post('/dang-xuat', 'AuthController@logout');
 $router->get('/tai-khoan', 'AccountController@profile');
 $router->post('/tai-khoan', 'AccountController@updateProfile');
 $router->post('/tai-khoan/doi-mat-khau', 'AccountController@changePassword');
+$router->get('/tai-khoan/diem-thuong', 'AccountController@points');
+$router->post('/tai-khoan/diem-thuong/doi', 'AccountController@redeem');
 
 // --- Nhập hàng: nhà cung cấp & hóa đơn nhập (route tĩnh /them đặt trước route có {id}) ---
 $router->get('/admin/nha-cung-cap', 'AdminSupplierController@index');

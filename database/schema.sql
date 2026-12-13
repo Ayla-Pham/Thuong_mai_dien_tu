@@ -19,6 +19,8 @@ CREATE TABLE users (
     address     VARCHAR(255) NULL,
     role        ENUM('customer','admin') NOT NULL DEFAULT 'customer',
     is_active   TINYINT(1)   NOT NULL DEFAULT 1,        -- 0 = khóa tài khoản
+    points          INT UNSIGNED NOT NULL DEFAULT 0,    -- điểm hiện có (dùng để đổi voucher)
+    lifetime_points INT UNSIGNED NOT NULL DEFAULT 0,    -- tổng điểm tích lũy trọn đời (xếp hạng thành viên)
     created_at  TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
@@ -104,10 +106,32 @@ CREATE TABLE product_tags (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 6. COUPONS: mã giảm giá
+-- 6. COUPONS: mã giảm giá + LOYALTY_REWARDS: mẫu gói đổi điểm
 -- ---------------------------------------------------------------------
+-- Mẫu gói đổi điểm (admin quản lý). Đổi thành công => sinh 1 mã cá nhân trong coupons.
+CREATE TABLE loyalty_rewards (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    title           VARCHAR(100)  NOT NULL,
+    discount_type   ENUM('percent','fixed') NOT NULL,
+    discount_value  DECIMAL(12,0) NOT NULL,
+    max_discount    DECIMAL(12,0) NULL,
+    min_order       DECIMAL(12,0) NOT NULL DEFAULT 0,
+    points_cost     INT UNSIGNED  NOT NULL,             -- số điểm cần để đổi
+    valid_days      SMALLINT UNSIGNED NOT NULL DEFAULT 30,   -- mã cá nhân hết hạn sau N ngày kể từ lúc đổi
+    total_limit     INT UNSIGNED  NULL,                 -- tổng số suất, NULL = không giới hạn
+    redeemed_count  INT UNSIGNED  NOT NULL DEFAULT 0,
+    per_user_limit  INT UNSIGNED  NULL,                 -- mỗi khách tối đa N lần, NULL = không giới hạn
+    start_date      DATE NULL,                          -- thời gian mở đổi gói
+    end_date        DATE NULL,
+    is_active       TINYINT(1) NOT NULL DEFAULT 1,
+    created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT chk_lr_points CHECK (points_cost > 0)
+) ENGINE=InnoDB;
+
 CREATE TABLE coupons (
     id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id         INT UNSIGNED NULL,                  -- NULL = mã công khai; có giá trị = mã riêng đổi từ điểm
+    reward_id       INT UNSIGNED NULL,                  -- gói đổi điểm đã sinh ra mã này
     code            VARCHAR(30) NOT NULL UNIQUE,
     discount_type   ENUM('percent','fixed') NOT NULL,   -- giảm theo % hoặc số tiền cố định
     discount_value  DECIMAL(12,0) NOT NULL,
@@ -117,7 +141,10 @@ CREATE TABLE coupons (
     used_count      INT UNSIGNED NOT NULL DEFAULT 0,
     start_date      DATE NULL,
     end_date        DATE NULL,
-    is_active       TINYINT(1) NOT NULL DEFAULT 1
+    is_active       TINYINT(1) NOT NULL DEFAULT 1,
+    CONSTRAINT fk_cp_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    CONSTRAINT fk_cp_reward FOREIGN KEY (reward_id) REFERENCES loyalty_rewards(id) ON DELETE SET NULL,
+    INDEX idx_cp_user_reward (user_id, reward_id)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -266,3 +293,35 @@ CREATE TABLE settings (
 INSERT IGNORE INTO settings (name, value) VALUES
 ('chat_auto_reply_enabled', '1'),
 ('chat_auto_reply_text', 'Xin chào! Cảm ơn bạn đã nhắn tin cho BookStore 📚. Chúng tôi đã nhận được tin nhắn và sẽ phản hồi trong thời gian sớm nhất (giờ làm việc 8:00 - 21:00 hằng ngày).');
+
+-- ---------------------------------------------------------------------
+-- 12. HÀNH VI KHÁCH HÀNG phục vụ gợi ý cá nhân hóa (user_activities)
+-- ---------------------------------------------------------------------
+CREATE TABLE user_activities (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT UNSIGNED NOT NULL,
+    action      ENUM('view','search') NOT NULL,
+    product_id  INT UNSIGNED NULL,
+    keyword     VARCHAR(100) NULL,
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ua_user FOREIGN KEY (user_id)    REFERENCES users(id)    ON DELETE CASCADE,
+    CONSTRAINT fk_ua_prod FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE,
+    INDEX idx_ua_user (user_id, created_at)
+) ENGINE=InnoDB;
+
+
+-- ---------------------------------------------------------------------
+-- 13. ĐIỂM THƯỞNG: sổ cái cộng/trừ điểm (point_transactions)
+-- ---------------------------------------------------------------------
+CREATE TABLE point_transactions (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT UNSIGNED NOT NULL,
+    points      INT NOT NULL,                           -- dương = cộng, âm = trừ
+    reason      ENUM('order','review','redeem') NOT NULL,
+    ref_id      INT UNSIGNED NOT NULL,                  -- order.id | product.id | coupon.id
+    note        VARCHAR(255) NOT NULL,
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ptx_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE KEY uq_ptx (user_id, reason, ref_id),        -- chống cộng trùng
+    INDEX idx_ptx_user (user_id, id)
+) ENGINE=InnoDB;

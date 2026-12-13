@@ -15,14 +15,18 @@ class Coupon extends Model
      * 'usable' (đủ điều kiện đơn tối thiểu?), 'missing' (cần mua thêm bao nhiêu), 'best' (giảm nhiều nhất).
      * Sắp xếp: mã dùng được lên trước, giảm nhiều nhất trước.
      */
-    public function available(int $subtotal): array
+    public function available(int $subtotal, ?int $userId = null): array
     {
-        $rows = $this->db->query(
+        // Mã công khai (user_id NULL) + mã riêng của chính khách đang đăng nhập (đổi từ điểm thưởng)
+        $st = $this->db->prepare(
             "SELECT * FROM coupons
              WHERE is_active = 1
+               AND (user_id IS NULL OR user_id = ?)
                AND (start_date IS NULL OR start_date <= CURDATE())
                AND (end_date IS NULL OR end_date >= CURDATE())
-               AND (usage_limit IS NULL OR used_count < usage_limit)")->fetchAll();
+               AND (usage_limit IS NULL OR used_count < usage_limit)");
+        $st->execute([$userId ?? 0]);
+        $rows = $st->fetchAll();
         $list = [];
         foreach ($rows as $c) {
             $c['usable']   = $subtotal >= (int)$c['min_order'];
@@ -48,7 +52,11 @@ class Coupon extends Model
 
     /* ===================== DÀNH CHO ADMIN ===================== */
 
-    public function all(): array { return $this->db->query("SELECT * FROM coupons ORDER BY id DESC")->fetchAll(); }
+    public function all(): array
+    {
+        return $this->db->query("SELECT c.*, u.full_name AS owner_name FROM coupons c
+                                  LEFT JOIN users u ON u.id = c.user_id ORDER BY c.user_id IS NOT NULL, c.id DESC")->fetchAll();
+    }
 
     public function find(int $id): ?array
     {
@@ -91,11 +99,13 @@ class Coupon extends Model
 
     /**
      * Đánh giá một mã với giá trị đơn hàng.
+     * $userId: người đang dùng mã - mã riêng (user_id khác NULL) chỉ chủ sở hữu mới dùng được.
      * @return array [số tiền giảm, thông báo lỗi|null]
      */
-    public static function evaluate(?array $c, int $subtotal): array
+    public static function evaluate(?array $c, int $subtotal, ?int $userId = null): array
     {
         if (!$c || !$c['is_active'])                                    return [0, 'Mã giảm giá không tồn tại hoặc đã bị tắt.'];
+        if (!empty($c['user_id']) && (int)$c['user_id'] !== $userId)   return [0, 'Mã giảm giá không tồn tại hoặc đã bị tắt.'];   // không tiết lộ mã của người khác
         $today = date('Y-m-d');
         if ($c['start_date'] && $today < $c['start_date'])              return [0, 'Mã giảm giá chưa đến thời gian áp dụng.'];
         if ($c['end_date'] && $today > $c['end_date'])                  return [0, 'Mã giảm giá đã hết hạn.'];

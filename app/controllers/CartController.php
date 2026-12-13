@@ -11,7 +11,7 @@ class CartController extends Controller
             'title' => 'Giỏ hàng', 'description' => 'Giỏ hàng của bạn tại BookStore.',
             'items' => $items, 'totals' => $totals,
             // Danh sách voucher để khách chọn, tính theo tạm tính hiện tại
-            'vouchers' => $items ? (new Coupon())->available((int)$totals['subtotal']) : [],
+            'vouchers' => $items ? (new Coupon())->available((int)$totals['subtotal'], auth_user()['id'] ?? null) : [],
         ]);
     }
 
@@ -52,7 +52,7 @@ class CartController extends Controller
         $cart  = new Cart();
         $items = $cart->items();
         $sub   = array_sum(array_column($items, 'line_total'));
-        [$discount, $err] = Coupon::evaluate((new Coupon())->findByCode($code), $sub);
+        [$discount, $err] = Coupon::evaluate((new Coupon())->findByCode($code), $sub, auth_user()['id'] ?? null);
         if ($err) { unset($_SESSION['coupon']); flash('danger', $err); }
         else      { $_SESSION['coupon'] = $code; flash('success', 'Áp dụng mã thành công, giảm ' . money($discount) . '.'); }
         redirect('/gio-hang');

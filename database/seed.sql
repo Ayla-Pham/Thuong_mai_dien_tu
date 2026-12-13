@@ -80,3 +80,17 @@ INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantit
 INSERT INTO reviews (product_id, user_id, rating, comment) VALUES
 (6, 2, 5, 'Sách rất hay, đáng đọc.'),
 (1, 2, 5, 'Cảm động, giao hàng nhanh.');
+
+-- Điểm thưởng mẫu cho khách An: đơn 1 đã hoàn thành (170.000đ => 170 điểm) + 2 đánh giá (+20 mỗi lần) = 210 điểm (hạng Mọt Sách)
+INSERT INTO point_transactions (user_id, points, reason, ref_id, note) VALUES
+(2, 170, 'order',  1, 'Hoàn thành đơn DH20261101001'),
+(2, 20,  'review', 6, 'Đánh giá «Đắc Nhân Tâm»'),
+(2, 20,  'review', 1, 'Đánh giá «Mắt Biếc»');
+UPDATE users SET points = 210, lifetime_points = 210 WHERE id = 2;
+
+-- Gói đổi điểm mặc định (admin sửa tại /admin/goi-doi-diem)
+INSERT INTO loyalty_rewards (title, discount_type, discount_value, max_discount, min_order, points_cost, valid_days, total_limit, per_user_limit) VALUES
+('Voucher 15.000đ',      'fixed',   15000, NULL,   50000,  100, 30, NULL, NULL),
+('Voucher 40.000đ',      'fixed',   40000, NULL,   150000, 250, 30, NULL, NULL),
+('Giảm 15% đơn hàng',    'percent', 15,    100000, 200000, 500, 30, NULL, NULL),
+('Tri ân: 30.000đ chỉ 50 điểm', 'fixed', 30000, NULL, 100000, 50, 14, 50, 1);

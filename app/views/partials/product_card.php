@@ -11,6 +11,7 @@ $hasSale = $p['sale_price'] !== null && $p['sale_price'] < $p['price'];
     <div class="card-body d-flex flex-column">
         <a href="<?= url('/san-pham/' . $p['slug']) ?>" class="text-decoration-none text-dark fw-semibold product-name"><?= e($p['name']) ?></a>
         <small class="text-muted"><?= e($p['author_names'] ?? '') ?></small>
+        <?php if (!empty($p['reason'])): ?><small class="text-primary fst-italic">✨ <?= e($p['reason']) ?></small><?php endif; ?>
         <div class="mt-auto pt-2">
             <span class="text-danger fw-bold"><?= money($p['final_price']) ?></span>
             <?php if ($hasSale): ?><small class="text-muted text-decoration-line-through ms-1"><?= money($p['price']) ?></small><?php endif; ?>
