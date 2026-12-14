@@ -1,6 +1,7 @@
 <h1 class="h4 mb-3">Thanh toán</h1>
-<form method="post" action="<?= url('/thanh-toan') ?>" class="row g-4">
+<form method="post" action="<?= url('/thanh-toan') ?>" class="row g-4" id="checkout-form">
     <?= csrf_field() ?>
+    <input type="hidden" name="checkout_token" value="<?= e($checkoutToken) ?>">
     <div class="col-lg-7">
         <div class="card card-body mb-3">
             <h2 class="h6">Thông tin giao hàng</h2>
@@ -18,10 +19,11 @@
             <div class="form-check"><input class="form-check-input" type="radio" name="payment_method" id="pm1" value="cod" checked>
                 <label class="form-check-label" for="pm1">Thanh toán khi nhận hàng (COD)</label></div>
             <div class="form-check"><input class="form-check-input" type="radio" name="payment_method" id="pm2" value="bank_transfer">
-                <label class="form-check-label" for="pm2">Chuyển khoản ngân hàng</label></div>
+                <label class="form-check-label" for="pm2">Chuyển khoản ngân hàng <span class="badge text-bg-success">VietQR tự động</span></label></div>
             <?php if (VnPay::enabled()): ?>
             <div class="form-check"><input class="form-check-input" type="radio" name="payment_method" id="pm3" value="vnpay">
-                <label class="form-check-label" for="pm3">Thanh toán online qua VNPay (thẻ ATM / QR / thẻ quốc tế) <span class="badge text-bg-info">Sandbox</span></label></div>
+                <label class="form-check-label" for="pm3">Thanh toán online qua VNPay (thẻ ATM / QR / thẻ quốc tế)
+                    <span class="badge text-bg-info"><?= VnPay::isDemoMode() ? 'Demo nội bộ' : 'Sandbox' ?></span></label></div>
             <?php endif; ?>
         </div>
     </div>
@@ -37,8 +39,17 @@
                 <dt class="col-6 fw-normal">Phí vận chuyển</dt><dd class="col-6 text-end"><?= $totals['shipping'] ? money($totals['shipping']) : 'Miễn phí' ?></dd>
                 <dt class="col-6">Tổng cộng</dt><dd class="col-6 text-end fs-5 fw-bold text-danger"><?= money($totals['total']) ?></dd>
             </dl>
-            <button class="btn btn-primary btn-lg mt-3">Đặt hàng</button>
+            <button class="btn btn-primary btn-lg mt-3" id="checkout-submit">Đặt hàng</button>
             <a href="<?= url('/gio-hang') ?>" class="btn btn-link btn-sm">← Quay lại giỏ hàng</a>
         </div>
     </div>
 </form>
+<script>
+document.getElementById('checkout-form').addEventListener('submit', e => {
+    const btn = document.getElementById('checkout-submit');
+    if (btn.dataset.sent) { e.preventDefault(); return; }
+    btn.dataset.sent = '1';
+    btn.disabled = true;
+    btn.textContent = 'Đang xử lý đơn hàng...';
+});
+</script>

@@ -1,7 +1,7 @@
 <?php
 /** Trang Điểm thưởng & Hạng thành viên. Biến: $data = Loyalty::summary() */
 $t = $data['tier'];
-$reasonLabel = ['order' => 'Mua hàng', 'review' => 'Đánh giá', 'redeem' => 'Đổi quà'];
+$reasonLabel = ['order' => 'Mua hàng', 'review' => 'Đánh giá', 'redeem' => 'Đổi quà', 'refund' => 'Trả hàng'];
 $stateBadge  = ['usable' => ['success', 'Có thể dùng'], 'used' => ['secondary', 'Đã dùng'], 'expired' => ['dark', 'Hết hạn']];
 ?>
 <div class="d-flex justify-content-between align-items-center mb-3">

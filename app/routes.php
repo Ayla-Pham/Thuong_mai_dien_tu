@@ -19,10 +19,19 @@ $router->get('/thanh-toan', 'CheckoutController@index');
 $router->post('/thanh-toan', 'CheckoutController@place');
 $router->get('/thanh-toan/vnpay-return', 'VnpayController@return');
 $router->get('/thanh-toan/vnpay-ipn', 'VnpayController@ipn');
+$router->get('/thanh-toan/vnpay-demo', 'VnpayController@demo');
+$router->post('/thanh-toan/vnpay-demo', 'VnpayController@demoSubmit');
 $router->post('/don-hang/{code}/thanh-toan-lai', 'VnpayController@retry');
+$router->post('/don-hang/{code}/doi-thanh-toan', 'OrderController@changePayment');
+$router->post('/don-hang/{code}/bien-lai', 'OrderController@uploadProof');
+$router->get('/don-hang/{code}/bien-lai', 'OrderController@proof');
 $router->get('/don-hang', 'OrderController@index');
 $router->get('/don-hang/{code}', 'OrderController@show');
 $router->post('/don-hang/{code}/huy', 'OrderController@cancel');
+$router->get('/don-hang/{code}/tra-hang', 'ReturnController@create');
+$router->post('/don-hang/{code}/tra-hang', 'ReturnController@store');
+$router->post('/tra-hang/{code}/huy', 'ReturnController@cancel');
+$router->get('/tra-hang/{code}/anh', 'ReturnController@evidence');
 
 // --- Trang quản trị (AdminController::__construct kiểm tra quyền admin) ---
 $router->get('/admin', 'AdminDashboardController@index');
@@ -42,6 +51,11 @@ $router->get('/admin/don-hang', 'AdminOrderController@index');
 $router->get('/admin/don-hang/{id}', 'AdminOrderController@show');
 $router->post('/admin/don-hang/{id}/trang-thai', 'AdminOrderController@updateStatus');
 $router->post('/admin/don-hang/{id}/thanh-toan', 'AdminOrderController@updatePayment');
+$router->get('/admin/tra-hang', 'AdminReturnController@index');
+$router->get('/admin/tra-hang/{id}', 'AdminReturnController@show');
+$router->post('/admin/tra-hang/{id}/duyet', 'AdminReturnController@approve');
+$router->post('/admin/tra-hang/{id}/tu-choi', 'AdminReturnController@reject');
+$router->post('/admin/tra-hang/{id}/hoan-tien', 'AdminReturnController@refund');
 $router->get('/admin/khach-hang', 'AdminUserController@index');
 $router->post('/admin/khach-hang/{id}/khoa', 'AdminUserController@toggle');
 $router->get('/admin/ma-giam-gia', 'AdminCouponController@index');
@@ -56,6 +70,8 @@ $router->post('/admin/goi-doi-diem', 'AdminRewardController@store');
 $router->get('/admin/goi-doi-diem/{id}/sua', 'AdminRewardController@edit');
 $router->post('/admin/goi-doi-diem/{id}', 'AdminRewardController@update');
 $router->post('/admin/goi-doi-diem/{id}/xoa', 'AdminRewardController@delete');
+$router->get('/admin/thanh-toan', 'AdminPaymentController@settings');
+$router->post('/admin/thanh-toan', 'AdminPaymentController@save');
 
 // --- Tài khoản ---
 $router->get('/dang-ky', 'AuthController@showRegister');

@@ -163,9 +163,13 @@ CREATE TABLE orders (
     discount_amount  DECIMAL(12,0) NOT NULL DEFAULT 0,
     shipping_fee     DECIMAL(12,0) NOT NULL DEFAULT 0,
     total            DECIMAL(12,0) NOT NULL,            -- = subtotal - discount_amount + shipping_fee
-    payment_method   ENUM('cod','bank_transfer','vnpay') NOT NULL DEFAULT 'cod',
-    payment_status   ENUM('unpaid','paid','failed') NOT NULL DEFAULT 'unpaid',
-    status           ENUM('pending','confirmed','shipping','completed','cancelled') NOT NULL DEFAULT 'pending',
+    payment_method     ENUM('cod','bank_transfer','vnpay') NOT NULL DEFAULT 'cod',
+    payment_status     ENUM('unpaid','paid','failed') NOT NULL DEFAULT 'unpaid',
+    payment_proof      VARCHAR(100) NULL,               -- ảnh biên lai chuyển khoản (storage/payments/)
+    payment_proof_note VARCHAR(255) NULL,
+    payment_expires_at DATETIME     NULL,               -- hạn thanh toán cho đơn online (tự hủy nếu quá hạn)
+    status             ENUM('pending','confirmed','shipping','completed','cancelled') NOT NULL DEFAULT 'pending',
+    completed_at     DATETIME NULL,                     -- mốc hoàn thành để tính hạn 7 ngày trả hàng
     created_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at       TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_ord_user   FOREIGN KEY (user_id)   REFERENCES users(id),
@@ -292,7 +296,12 @@ CREATE TABLE settings (
 
 INSERT IGNORE INTO settings (name, value) VALUES
 ('chat_auto_reply_enabled', '1'),
-('chat_auto_reply_text', 'Xin chào! Cảm ơn bạn đã nhắn tin cho BookStore 📚. Chúng tôi đã nhận được tin nhắn và sẽ phản hồi trong thời gian sớm nhất (giờ làm việc 8:00 - 21:00 hằng ngày).');
+('chat_auto_reply_text', 'Xin chào! Cảm ơn bạn đã nhắn tin cho BookStore 📚. Chúng tôi đã nhận được tin nhắn và sẽ phản hồi trong thời gian sớm nhất (giờ làm việc 8:00 - 21:00 hằng ngày).'),
+('bank_code', 'VCB'),
+('bank_name', 'Vietcombank'),
+('bank_account_no', '0123456789'),
+('bank_account_name', 'CONG TY BOOKSTORE'),
+('vnpay_demo_enabled', '1');
 
 -- ---------------------------------------------------------------------
 -- 12. HÀNH VI KHÁCH HÀNG phục vụ gợi ý cá nhân hóa (user_activities)
@@ -317,11 +326,74 @@ CREATE TABLE point_transactions (
     id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     user_id     INT UNSIGNED NOT NULL,
     points      INT NOT NULL,                           -- dương = cộng, âm = trừ
-    reason      ENUM('order','review','redeem') NOT NULL,
-    ref_id      INT UNSIGNED NOT NULL,                  -- order.id | product.id | coupon.id
+    reason      ENUM('order','review','redeem','refund') NOT NULL,
+    ref_id      INT UNSIGNED NOT NULL,                  -- order.id | product.id | coupon.id | order_return.id
     note        VARCHAR(255) NOT NULL,
     created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_ptx_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
     UNIQUE KEY uq_ptx (user_id, reason, ref_id),        -- chống cộng trùng
     INDEX idx_ptx_user (user_id, id)
+) ENGINE=InnoDB;
+
+
+-- ---------------------------------------------------------------------
+-- 14. TRẢ HÀNG & HOÀN TIỀN (order_returns, order_return_items)
+-- ---------------------------------------------------------------------
+CREATE TABLE order_returns (
+    id                INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    return_code       VARCHAR(24)  NOT NULL UNIQUE,
+    order_id          INT UNSIGNED NOT NULL,
+    user_id           INT UNSIGNED NOT NULL,
+    reason            ENUM('damaged','wrong_item','missing','change_mind') NOT NULL,
+    description       VARCHAR(500) NULL,
+    evidence_image    VARCHAR(100) NULL,
+    refund_method     ENUM('bank_transfer','gateway','cash') NOT NULL DEFAULT 'bank_transfer',
+    refund_bank_info  VARCHAR(255) NOT NULL,
+    refund_ref        VARCHAR(100) NULL,
+    refund_amount     DECIMAL(12,0) NOT NULL DEFAULT 0,
+    restock           TINYINT(1)   NOT NULL DEFAULT 0,
+    status            ENUM('pending','approved','rejected','refunded','cancelled') NOT NULL DEFAULT 'pending',
+    admin_note        VARCHAR(255) NULL,
+    created_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ret_order FOREIGN KEY (order_id) REFERENCES orders(id),
+    CONSTRAINT fk_ret_user  FOREIGN KEY (user_id)  REFERENCES users(id),
+    INDEX idx_ret_order (order_id),
+    INDEX idx_ret_status (status, id)
+) ENGINE=InnoDB;
+
+CREATE TABLE order_return_items (
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    return_id      INT UNSIGNED NOT NULL,
+    order_item_id  INT UNSIGNED NOT NULL,
+    product_id     INT UNSIGNED NOT NULL,
+    product_name   VARCHAR(200) NOT NULL,
+    unit_price     DECIMAL(12,0) NOT NULL,
+    quantity       INT UNSIGNED NOT NULL,
+    CONSTRAINT fk_ri_return FOREIGN KEY (return_id)     REFERENCES order_returns(id) ON DELETE CASCADE,
+    CONSTRAINT fk_ri_oitem  FOREIGN KEY (order_item_id) REFERENCES order_items(id),
+    CONSTRAINT fk_ri_prod   FOREIGN KEY (product_id)    REFERENCES products(id),
+    INDEX idx_ri_oitem (order_item_id)
+) ENGINE=InnoDB;
+
+
+-- ---------------------------------------------------------------------
+-- 15. NHẬT KÝ GIAO DỊCH THANH TOÁN (payment_transactions)
+-- ---------------------------------------------------------------------
+CREATE TABLE payment_transactions (
+    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id        INT UNSIGNED NOT NULL,
+    provider        ENUM('vnpay','vnpay_demo','bank_transfer','cod') NOT NULL,
+    txn_ref         VARCHAR(64)  NOT NULL,
+    gateway_txn_no  VARCHAR(64)  NULL,
+    bank_code       VARCHAR(30)  NULL,
+    amount          DECIMAL(12,0) NOT NULL,
+    status          ENUM('pending','success','failed','cancelled') NOT NULL DEFAULT 'pending',
+    response_code   VARCHAR(20)  NULL,
+    note            VARCHAR(255) NULL,
+    raw_payload     TEXT         NULL,
+    created_at      TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_paytx_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+    INDEX idx_paytx_order (order_id, id),
+    INDEX idx_paytx_ref (txn_ref)
 ) ENGINE=InnoDB;

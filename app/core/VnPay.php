@@ -1,37 +1,50 @@
 <?php
 /**
- * VnPay: tích hợp cổng thanh toán VNPay (sandbox) theo tài liệu API phiên bản 2.1.0.
+ * VnPay: tích hợp cổng thanh toán VNPay (Sandbox 2.1.0) + chế độ VNPay Demo nội bộ (0đ, chạy offline).
  *
- * Nguyên lý bảo mật: hai bên (website <-> VNPay) cùng biết một khóa bí mật (HashSecret).
+ * Nguyên lý bảo mật: hai bên cùng biết một khóa bí mật (HashSecret).
  * Mỗi yêu cầu/kết quả đều kèm chữ ký vnp_SecureHash = HMAC-SHA512(dữ liệu đã sắp xếp, HashSecret).
- * Bên nhận tính lại chữ ký, nếu khác nhau nghĩa là dữ liệu đã bị sửa -> từ chối.
+ * Chế độ Demo nội bộ dùng ĐÚNG quy trình ký & xác thực HMAC-SHA512 như Sandbox thật.
  */
 class VnPay
 {
-    /** VNPay chỉ bật khi đã điền TmnCode + HashSecret trong config. */
-    public static function enabled(): bool
+    private const DEMO_TMN    = 'BOOKSTORE_DEMO';
+    private const DEMO_SECRET = 'BOOKSTORE_DEMO_HMAC_SECRET_2026';
+
+    /** Đã cấu hình khóa VNPay Sandbox thật trong config.php chưa? */
+    public static function hasSandboxKeys(): bool
     {
         global $config;
         return !empty($config['vnpay']['tmn_code']) && !empty($config['vnpay']['hash_secret']);
     }
 
-    /**
-     * Tạo URL chuyển khách sang trang thanh toán VNPay.
-     * @param array $order  đơn hàng (cần order_code, total)
-     */
+    /** Đang chạy chế độ VNPay Demo nội bộ? (khi chưa điền key Sandbox và Admin đang bật vnpay_demo_enabled). */
+    public static function isDemoMode(): bool
+    {
+        if (self::hasSandboxKeys()) return false;
+        return (PaymentTransaction::settings()['vnpay_demo_enabled'] ?? '1') === '1';
+    }
+
+    /** VNPay khả dụng khi có key Sandbox thật HOẶC đang bật chế độ Demo nội bộ. */
+    public static function enabled(): bool
+    {
+        return self::hasSandboxKeys() || self::isDemoMode();
+    }
+
+    /** Tạo URL chuyển khách sang cổng VNPay (Sandbox hoặc trang Demo nội bộ). */
     public static function paymentUrl(array $order, string $ip): string
     {
         global $config;
-        $c = $config['vnpay'];
-        $now = new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh'));
+        $demo = self::isDemoMode();
+        $now  = new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh'));
 
         $data = [
             'vnp_Version'    => '2.1.0',
             'vnp_Command'    => 'pay',
-            'vnp_TmnCode'    => $c['tmn_code'],
-            'vnp_Amount'     => (int)$order['total'] * 100,            // VNPay yêu cầu nhân 100
+            'vnp_TmnCode'    => $demo ? self::DEMO_TMN : $config['vnpay']['tmn_code'],
+            'vnp_Amount'     => (int)$order['total'] * 100,
             'vnp_CurrCode'   => 'VND',
-            'vnp_TxnRef'     => $order['order_code'] . '_' . time(),   // mỗi lần thanh toán phải khác nhau (kể cả thanh toán lại)
+            'vnp_TxnRef'     => $order['order_code'] . '_' . time(),
             'vnp_OrderInfo'  => 'Thanh toan don hang ' . $order['order_code'],
             'vnp_OrderType'  => 'other',
             'vnp_Locale'     => 'vn',
@@ -40,10 +53,34 @@ class VnPay
             'vnp_CreateDate' => $now->format('YmdHis'),
             'vnp_ExpireDate' => (clone $now)->modify('+15 minutes')->format('YmdHis'),
         ];
-        return $c['pay_url'] . '?' . self::query($data) . '&vnp_SecureHash=' . self::sign($data);
+        $base = $demo ? url('/thanh-toan/vnpay-demo') : $config['vnpay']['pay_url'];
+        return $base . '?' . self::query($data) . '&vnp_SecureHash=' . self::sign($data);
     }
 
-    /** Kiểm tra chữ ký của dữ liệu VNPay gửi về (Return URL hoặc IPN). */
+    /**
+     * Dành cho cổng VNPay Demo nội bộ: tạo URL quay về /thanh-toan/vnpay-return có ký HMAC-SHA512 chuẩn.
+     * @param string $responseCode '00' = thành công | '24' = khách hủy | '51' = không đủ số dư
+     */
+    public static function buildDemoReturnUrl(string $txnRef, int $vnpAmount, string $responseCode, string $bankCode = 'NCB'): string
+    {
+        $now = new DateTime('now', new DateTimeZone('Asia/Ho_Chi_Minh'));
+        $data = [
+            'vnp_TmnCode'           => self::DEMO_TMN,
+            'vnp_Amount'            => $vnpAmount,
+            'vnp_BankCode'          => $bankCode,
+            'vnp_BankTranNo'        => 'DEMO' . date('YmdHis'),
+            'vnp_CardType'          => 'ATM',
+            'vnp_OrderInfo'         => 'Thanh toan don hang ' . self::orderCodeFromRef($txnRef),
+            'vnp_PayDate'           => $now->format('YmdHis'),
+            'vnp_ResponseCode'      => $responseCode,
+            'vnp_TransactionNo'     => (string)random_int(10000000, 99999999),
+            'vnp_TransactionStatus' => $responseCode === '00' ? '00' : '02',
+            'vnp_TxnRef'            => $txnRef,
+        ];
+        return url('/thanh-toan/vnpay-return') . '?' . self::query($data) . '&vnp_SecureHash=' . self::sign($data);
+    }
+
+    /** Kiểm tra chữ ký của dữ liệu VNPay gửi về (Return URL, IPN hoặc Demo Gateway). */
     public static function verify(array $params): bool
     {
         $given = $params['vnp_SecureHash'] ?? '';
@@ -60,7 +97,12 @@ class VnPay
         return explode('_', $ref)[0];
     }
 
-    /** Sắp xếp theo tên khóa và nối thành chuỗi key=value&key=value (đã urlencode). */
+    private static function secret(): string
+    {
+        global $config;
+        return self::hasSandboxKeys() ? (string)$config['vnpay']['hash_secret'] : self::DEMO_SECRET;
+    }
+
     private static function query(array $data): string
     {
         ksort($data);
@@ -73,14 +115,13 @@ class VnPay
 
     private static function sign(array $data): string
     {
-        global $config;
-        return hash_hmac('sha512', self::query($data), $config['vnpay']['hash_secret']);
+        return hash_hmac('sha512', self::query($data), self::secret());
     }
 
-    /** URL đầy đủ (VNPay cần địa chỉ tuyệt đối để quay lại website). */
     private static function absoluteUrl(string $path): string
     {
         $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off');
-        return ($https ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . url($path);
+        $host  = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        return ($https ? 'https' : 'http') . '://' . $host . url($path);
     }
 }

@@ -5,14 +5,23 @@ class AdminOrderController extends AdminController
     public function index(): void
     {
         $status = $_GET['status'] ?? '';
-        $this->view('admin/orders/index', ['title' => 'Đơn hàng', 'status' => $status, 'orders' => (new Order())->all($status)]);
+        $ordModel = new Order();
+        $ordModel->cancelExpired();
+        $this->view('admin/orders/index', ['title' => 'Đơn hàng', 'status' => $status, 'orders' => $ordModel->all($status)]);
     }
 
     public function show(string $id): void
     {
-        $o = (new Order())->findById((int)$id);
+        $ordModel = new Order();
+        $ordModel->cancelExpired();
+        $o = $ordModel->findById((int)$id);
         if (!$o) { flash('danger', 'Không tìm thấy đơn hàng.'); redirect('/admin/don-hang'); }
-        $this->view('admin/orders/show', ['title' => 'Đơn ' . $o['order_code'], 'o' => $o]);
+        $this->view('admin/orders/show', [
+            'title'        => 'Đơn ' . $o['order_code'],
+            'o'            => $o,
+            'returns'      => (new OrderReturn())->forOrder((int)$o['id']),
+            'transactions' => (new PaymentTransaction())->forOrder((int)$o['id']),
+        ]);
     }
 
     public function updateStatus(string $id): void

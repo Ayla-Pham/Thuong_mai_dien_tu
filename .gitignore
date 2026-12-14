@@ -11,6 +11,14 @@ config/config.local.php
 storage/invoices/*
 !storage/invoices/.gitkeep
 
+# Ảnh minh chứng trả hàng của khách (dữ liệu riêng tư, không đưa lên git)
+storage/returns/*
+!storage/returns/.gitkeep
+
+# Ảnh biên lai chuyển khoản của khách (dữ liệu riêng tư, không đưa lên git)
+storage/payments/*
+!storage/payments/.gitkeep
+
 # Tài liệu hướng dẫn nội bộ và báo cáo (không cần khi triển khai lên server)
 CLAUDE.md
 GUDELINE.md
