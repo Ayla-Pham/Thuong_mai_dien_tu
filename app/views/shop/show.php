@@ -27,7 +27,26 @@ $pageSlug = $p['slug'];   // lưu lại vì biến $p bị các vòng lặp "s�
         <div class="fs-3 text-danger fw-bold"><?= money($p['final_price']) ?>
             <?php if ($hasSale): ?><small class="fs-6 text-muted text-decoration-line-through"><?= money($p['price']) ?></small><?php endif; ?>
         </div>
-        <p class="mt-3"><?= nl2br(e($p['description'])) ?></p>
+<!-- Mô tả sản phẩm -->
+<div class="mt-3">
+    <div class="fw-bold mb-2">Mô tả sản phẩm:</div>
+
+    <ul class="list-unstyled mb-3">
+        <?php
+        $descriptionLines = preg_split('/\r\n|\r|\n/', trim($p['description']));
+
+        foreach ($descriptionLines as $line):
+            $line = trim($line);
+
+            if ($line === '') continue;
+
+            // Loại bỏ dấu gạch đầu dòng nếu dữ liệu đã có sẵn
+            $line = preg_replace('/^[-•]\s*/u', '', $line);
+        ?>
+            <li class="mb-1">- <?= e($line) ?></li>
+        <?php endforeach; ?>
+    </ul>
+</div>
         <?php foreach ($info['tags'] as $t): ?>
             <a class="badge text-bg-secondary text-decoration-none" href="<?= url('/san-pham?q=' . urlencode($t)) ?>">#<?= e($t) ?></a>
         <?php endforeach; ?>
@@ -94,3 +113,4 @@ $pageSlug = $p['slug'];   // lưu lại vì biến $p bị các vòng lặp "s�
 .star-input input:checked ~ label, .star-input label:hover, .star-input label:hover ~ label { color:#ffc107; }
 .star-input input:focus-visible + label { outline:2px solid #0d6efd; }
 </style>
+
