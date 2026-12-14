@@ -8,7 +8,7 @@ SET NAMES utf8mb4;
 INSERT INTO users (full_name, email, password, phone, address, role) VALUES
 ('Quản trị viên', 'admin@bookstore.vn', '$2y$10$IOX3uNxfLMG8dA6VTv1.1uo0IPAZzc1MMF3uCCssj6O5mmNWnMIl6', '0900000000', 'TP.HCM', 'admin'),
 ('Nguyễn Văn An', 'an@example.com',     '$2y$10$Refp5DDfkY6basULrB.EveaI7.S/0xxLDVe.76Z9c0LGPJROsIvhG', '0911111111', '12 Lê Lợi, Q.1, TP.HCM', 'customer'),
-('Ngô Thanh Phong', 'thanhphong99ng13@gmail.com', '$2y$10$EIDJ.kT6.ZWyh8pUFXohYe/zGVOSMBHT0OiIJBocp8z/w19UMKisi', '0905241307', 'Q.12, TP.HCM', 'customer', 1, '2026-12-12 15:30:32');
+('Ngô Thanh Phong', 'thanhphong99ng13@gmail.com', '$2y$10$EIDJ.kT6.ZWyh8pUFXohYe/zGVOSMBHT0OiIJBocp8z/w19UMKisi', '0905241307', 'Q.12, TP.HCM', 'customer');
 
 
 INSERT INTO categories (id, parent_id, name, slug, description) VALUES
@@ -73,10 +73,7 @@ INSERT INTO coupons (code, discount_type, discount_value, max_discount, min_orde
 -- Vài đơn hàng mẫu để thử gợi ý "thường được mua cùng" và lịch sử đơn
 INSERT INTO orders (id, user_id, order_code, receiver_name, receiver_phone, shipping_address, subtotal, discount_amount, shipping_fee, total, payment_method, payment_status, status) VALUES
 (1, 2, 'DH20261101001', 'Nguyễn Văn An', '0911111111', '12 Lê Lợi, Q.1, TP.HCM', 170000, 0, 20000, 190000, 'cod', 'paid', 'completed'),
-(2, 2, 'DH20261102001', 'Nguyễn Văn An', '0911111111', '12 Lê Lợi, Q.1, TP.HCM', 140000, 0, 20000, 160000, 'bank_transfer', 'paid', 'shipping'),
-(3, 3, 'DH2026121222310113', 'Ngô Thanh Phong', '0905241307', 'Q.12, TP,HCM',    63000, 0, 20000, 83000, 'cod', 'paid', 'confirmed', '2026-12-12 15:31:01', '2026-12-12 15:54:18'),
-(4, 3, 'DH2026121222332538', 'Ngô Thanh Phong', '0905241307', 'Q.12, TP,HCM',    120000, 0, 20000, 140000, 'bank_transfer', 'unpaid', 'cancelled', '2026-12-12 15:33:25', '2026-12-12 15:33:46'),
-(5, 3, 'DH2026121301523482', 'Ngô Thanh Phong', '0905241307', 'Q.12, TP,HCM', 189000, 18900, 20000, 190100, 'cod', 'paid', 'completed', '2026-12-12 18:52:34', '2026-12-13 02:18:08');
+(2, 2, 'DH20261102001', 'Nguyễn Văn An', '0911111111', '12 Lê Lợi, Q.1, TP.HCM', 140000, 0, 20000, 160000, 'bank_transfer', 'paid', 'shipping');
 
 
 INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity) VALUES
@@ -84,15 +81,11 @@ INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantit
 (1, 8,  'Quẳng Gánh Lo Đi Và Vui Sống', 80000, 1),
 (1, 12, 'Bút bi Thiên Long TL-027', 5000, 3),
 (2, 1,  'Mắt Biếc', 95000, 1),
-(2, 14, 'Sổ tay lò xo A5 kẻ ngang', 45000, 1),
-(3, 12, 'Bút bi Thiên Long TL-027', 5000, 3),
-(4, 1, 'Mắt Biếc', 95000, 1),
-(6,15, 'Vở học sinh Campus 96 trang (lốc 5)', 63000, 1);
+(2, 14, 'Sổ tay lò xo A5 kẻ ngang', 45000, 1);
 
 INSERT INTO reviews (product_id, user_id, rating, comment) VALUES
 (6, 2, 5, 'Sách rất hay, đáng đọc.'),
-(1, 2, 5, 'Cảm động, giao hàng nhanh.'),
-(15, 3, 5, 'Vở viết rất êm', '2026-12-13 07:52:49');
+(1, 2, 5, 'Cảm động, giao hàng nhanh.');
 
 -- Điểm thưởng mẫu cho khách An: đơn 1 đã hoàn thành (170.000đ => 170 điểm) + 2 đánh giá (+20 mỗi lần) = 210 điểm (hạng Mọt Sách)
 INSERT INTO point_transactions (user_id, points, reason, ref_id, note) VALUES
