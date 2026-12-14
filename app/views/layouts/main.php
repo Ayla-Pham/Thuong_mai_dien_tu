@@ -12,16 +12,100 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <link href="<?= asset('css/style.css') ?>" rel="stylesheet">
+
+    <style>
+        .main-header .header-container {
+            width: 100%;
+            max-width: 1800px;
+            margin-inline: auto;
+            padding-inline: clamp(18px, 3.5vw, 64px);
+            display: flex;
+            align-items: center;
+            gap: clamp(14px, 1.8vw, 30px);
+        }
+
+        .main-header .brand-logo {
+            flex: 0 0 auto;
+            margin: 0;
+        }
+
+        .main-header .navbar-collapse {
+            flex: 1 1 auto;
+            min-width: 0;
+            align-items: center;
+        }
+
+        .main-header .header-search {
+            display: flex;
+            align-items: center;
+            flex: 1 1 420px;
+            width: auto;
+            min-width: 240px;
+            max-width: none;
+            margin-inline: clamp(14px, 2vw, 34px) !important;
+        }
+
+        .main-header .header-search input {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .main-header .header-search button {
+            flex: 0 0 auto;
+            white-space: nowrap;
+        }
+
+        .main-header .navbar-nav {
+            flex: 0 0 auto;
+            flex-wrap: nowrap;
+            gap: clamp(8px, 1.15vw, 20px);
+            margin-left: auto !important;
+        }
+
+        .main-header .navbar-nav .nav-link,
+        .main-header .navbar-nav .btn-register {
+            white-space: nowrap;
+        }
+
+        @media (max-width: 1199.98px) {
+            .main-header .header-container {
+                flex-wrap: wrap;
+            }
+
+            .main-header .navbar-collapse {
+                flex-basis: 100%;
+            }
+
+            .main-header .header-search {
+                width: 100%;
+                min-width: 0;
+                margin: 12px 0 !important;
+            }
+
+            .main-header .navbar-nav {
+                align-items: flex-start !important;
+                gap: 4px;
+                margin: 0 !important;
+                padding-bottom: 12px;
+            }
+        }
+
+        @media (min-width: 1200px) {
+            .main-header .navbar-toggler {
+                display: none;
+            }
+        }
+    </style>
 </head>
 
 <body class="d-flex flex-column min-vh-100">
 
-
+<!-- TOP BAR -->
 
 <!-- HEADER -->
 <header class="main-header sticky-top">
-    <nav class="navbar navbar-expand-lg">
-        <div class="container">
+    <nav class="navbar navbar-expand-xl">
+        <div class="container-fluid header-container">
 
             <a class="navbar-brand brand-logo" href="<?= url('/') ?>">
               <img
@@ -37,7 +121,7 @@
 
             <div class="collapse navbar-collapse" id="mainNav">
 
-                <!-- tìm kiếm -->
+                <!-- SEARCH -->
                 <form class="header-search mx-lg-4 my-3 my-lg-0"
                       action="<?= url('/san-pham') ?>" method="get">
                     <i class="bi bi-search"></i>
@@ -73,12 +157,6 @@
                                 Đơn hàng
                             </a>
                         </li>
-                        <li class="nav-item">
-    <a class="nav-link" href="<?= url('/chat/tin-nhan') ?>">
-        <i class="bi bi-chat-dots"></i> Trò chuyện
-    </a>
-</li>
-
                         <?php if ($u['role'] === 'admin'): ?>
                             <li class="nav-item">
                                 <a class="nav-link" href="<?= url('/admin') ?>">
@@ -134,7 +212,7 @@
     </nav>
 </header>
 
-<!-- nội dung chính -->
+<!-- MAIN CONTENT -->
 <main class="flex-grow-1">
     <div class="container py-4">
 
@@ -150,7 +228,7 @@
     </div>
 </main>
 
-<!-- Chân trang -->
+<!-- FOOTER -->
 <footer class="site-footer">
     <div class="container">
         <div class="row g-4">
@@ -209,3 +287,5 @@
 
 </body>
 </html>
+
+
