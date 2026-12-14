@@ -44,12 +44,13 @@ class Order extends Model
             $shipping = $subtotal >= Cart::FREE_SHIP_FROM ? 0 : Cart::SHIP_FEE;
             $total = $subtotal - $discount + $shipping;
             $code  = 'DH' . date('YmdHis') . random_int(10, 99);
+            $expiresAt = $this->expiryFor($payment);
 
             $this->db->prepare("INSERT INTO orders (user_id, coupon_id, order_code, receiver_name, receiver_phone, shipping_address,
-                        note, subtotal, discount_amount, shipping_fee, total, payment_method)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+                        note, subtotal, discount_amount, shipping_fee, total, payment_method, payment_expires_at)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
                 ->execute([$userId, $couponId, $code, $ship['name'], $ship['phone'], $ship['address'], $ship['note'] ?: null,
-                           $subtotal, $discount, $shipping, $total, $payment]);
+                           $subtotal, $discount, $shipping, $total, $payment, $expiresAt]);
             $orderId = (int)$this->db->lastInsertId();
 
             $item = $this->db->prepare("INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity) VALUES (?,?,?,?,?)");
@@ -117,7 +118,7 @@ class Order extends Model
                 $this->db->rollBack();
                 return 'Không thể chuyển từ "' . status_label($o['status']) . '" sang "' . status_label($new) . '".';
             }
-            $this->db->prepare("UPDATE orders SET status = ? WHERE id = ?")->execute([$new, $id]);
+            $this->db->prepare("UPDATE orders SET status = ?" . ($new === 'completed' ? ", completed_at = NOW()" : "") . " WHERE id = ?")->execute([$new, $id]);
             if ($new === 'cancelled') $this->restock($o);
             if ($new === 'completed') (new Loyalty())->awardOrder($o);   // cộng điểm thưởng (cùng transaction, chống cộng trùng)
             if ($new === 'completed' && $o['payment_method'] === 'cod') {
@@ -128,11 +129,24 @@ class Order extends Model
         } catch (Throwable $e) { $this->db->rollBack(); throw $e; }
     }
 
-    /** Xác nhận đã nhận tiền (vd: kiểm tra chuyển khoản xong). */
+    /** Xác nhận đã nhận tiền (vd: kiểm tra chuyển khoản xong). Ghi log vào payment_transactions. */
     public function setPaid(int $id, bool $paid): void
     {
-        $this->db->prepare("UPDATE orders SET payment_status = ? WHERE id = ? AND status <> 'cancelled'")
+        $st = $this->db->prepare("SELECT * FROM orders WHERE id = ? AND status <> 'cancelled'");
+        $st->execute([$id]);
+        $o = $st->fetch();
+        if (!$o) return;
+
+        $this->db->prepare("UPDATE orders SET payment_status = ? WHERE id = ?")
                  ->execute([$paid ? 'paid' : 'unpaid', $id]);
+
+        if ($paid && $o['payment_status'] !== 'paid') {
+            $provider = in_array($o['payment_method'], ['cod', 'bank_transfer', 'vnpay'], true) ? $o['payment_method'] : 'bank_transfer';
+            (new PaymentTransaction())->log(
+                (int)$o['id'], $provider, $o['order_code'] . '_ADMIN', (int)$o['total'], 'success',
+                null, null, 'ADMIN', 'Admin xác nhận đã thu tiền'
+            );
+        }
     }
 
     /** Hoàn tồn kho, giảm sold_count và trả lại lượt dùng mã khi đơn bị hủy. */
@@ -147,12 +161,12 @@ class Order extends Model
     }
 
     /**
-     * Ghi nhận kết quả thanh toán VNPay (dùng cho cả Return URL và IPN).
+     * Ghi nhận kết quả thanh toán VNPay (Return URL, IPN hoặc Demo Gateway) + ghi sổ payment_transactions.
      * Idempotent: gọi lại nhiều lần với cùng đơn đã thanh toán sẽ không đổi gì thêm.
      * @param int $vnpAmount số tiền VNPay báo về (đã nhân 100) - phải khớp tổng đơn, chống sửa số tiền
      * @return string '00' ok | '01' không thấy đơn | '02' đã xác nhận trước đó | '04' sai số tiền
      */
-    public function applyVnpayResult(string $orderCode, int $vnpAmount, bool $success): string
+    public function applyVnpayResult(string $orderCode, int $vnpAmount, bool $success, array $meta = []): string
     {
         $this->db->beginTransaction();
         try {
@@ -164,9 +178,112 @@ class Order extends Model
             if ($o['payment_status'] === 'paid')       { $this->db->rollBack(); return '02'; }
 
             $this->db->prepare("UPDATE orders SET payment_status = ? WHERE id = ?")->execute([$success ? 'paid' : 'failed', $o['id']]);
+
+            $respCode = (string)($meta['vnp_ResponseCode'] ?? ($success ? '00' : '99'));
+            $txStatus = $success ? 'success' : ($respCode === '24' ? 'cancelled' : 'failed');
+            $provider = VnPay::isDemoMode() ? 'vnpay_demo' : 'vnpay';
+            (new PaymentTransaction())->log(
+                (int)$o['id'],
+                $provider,
+                (string)($meta['vnp_TxnRef'] ?? $orderCode),
+                (int)$o['total'],
+                $txStatus,
+                $meta['vnp_TransactionNo'] ?? null,
+                $meta['vnp_BankCode'] ?? null,
+                $respCode,
+                $success ? 'Thanh toán trực tuyến thành công' : ($respCode === '24' ? 'Khách hủy giao dịch' : 'Thanh toán thất bại (mã ' . $respCode . ')'),
+                $meta ? json_encode($meta, JSON_UNESCAPED_UNICODE) : null
+            );
+
             $this->db->commit();
             return '00';
         } catch (Throwable $e) { $this->db->rollBack(); throw $e; }
+    }
+
+    /** Hạn thanh toán mặc định cho đơn online: VNPay 30 phút, Chuyển khoản 24 giờ, COD không giới hạn. */
+    private function expiryFor(string $method): ?string
+    {
+        if ($method === 'vnpay')         return date('Y-m-d H:i:s', strtotime('+30 minutes'));
+        if ($method === 'bank_transfer') return date('Y-m-d H:i:s', strtotime('+24 hours'));
+        return null;
+    }
+
+    /**
+     * Tự động hủy các đơn online quá hạn thanh toán (status=pending, payment_status<>paid, payment_expires_at < NOW()).
+     * Hoàn tồn kho & lượt dùng mã giảm giá an toàn trong transaction.
+     */
+    public function cancelExpired(): int
+    {
+        $ids = $this->db->query(
+            "SELECT id FROM orders
+             WHERE status = 'pending' AND payment_status <> 'paid'
+               AND payment_expires_at IS NOT NULL AND payment_expires_at < NOW()
+             LIMIT 20")->fetchAll(PDO::FETCH_COLUMN);
+        $count = 0;
+        foreach ($ids as $id) {
+            $this->db->beginTransaction();
+            try {
+                $st = $this->db->prepare("SELECT * FROM orders WHERE id = ? FOR UPDATE");
+                $st->execute([$id]);
+                $o = $st->fetch();
+                if ($o && $o['status'] === 'pending' && $o['payment_status'] !== 'paid'
+                    && $o['payment_expires_at'] && strtotime($o['payment_expires_at']) < time()) {
+                    $this->db->prepare("UPDATE orders SET status = 'cancelled', note = CONCAT(COALESCE(CONCAT(note, ' | '), ''), 'Tự động hủy do quá hạn thanh toán') WHERE id = ?")
+                             ->execute([$id]);
+                    $this->restock($o);
+                    $count++;
+                }
+                $this->db->commit();
+            } catch (Throwable $e) { if ($this->db->inTransaction()) $this->db->rollBack(); }
+        }
+        return $count;
+    }
+
+    /** Khách đổi phương thức thanh toán khi đơn còn chờ xác nhận và chưa thanh toán. */
+    public function changePaymentMethod(string $orderCode, int $userId, string $newMethod): ?string
+    {
+        $allowed = VnPay::enabled() ? ['cod', 'bank_transfer', 'vnpay'] : ['cod', 'bank_transfer'];
+        if (!in_array($newMethod, $allowed, true)) return 'Phương thức thanh toán không hợp lệ.';
+
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare("SELECT * FROM orders WHERE order_code = ? AND user_id = ? FOR UPDATE");
+            $st->execute([$orderCode, $userId]);
+            $o = $st->fetch();
+            if (!$o) return 'Không tìm thấy đơn hàng.';
+            if ($o['status'] !== 'pending' || $o['payment_status'] === 'paid') {
+                $this->db->rollBack();
+                return 'Chỉ có thể đổi phương thức cho đơn đang chờ xác nhận và chưa thanh toán.';
+            }
+            $this->db->prepare("UPDATE orders SET payment_method = ?, payment_status = 'unpaid', payment_expires_at = ? WHERE id = ?")
+                     ->execute([$newMethod, $this->expiryFor($newMethod), $o['id']]);
+            $this->db->commit();
+            return null;
+        } catch (Throwable $e) { if ($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
+    }
+
+    /** Khách báo đã chuyển khoản (kèm ảnh biên lai tùy chọn) -> ghi log chờ Admin đối soát. */
+    public function submitBankProof(string $orderCode, int $userId, ?string $proofFile, ?string $note): ?string
+    {
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare("SELECT * FROM orders WHERE order_code = ? AND user_id = ? FOR UPDATE");
+            $st->execute([$orderCode, $userId]);
+            $o = $st->fetch();
+            if (!$o || $o['payment_method'] !== 'bank_transfer' || $o['status'] !== 'pending' || $o['payment_status'] === 'paid') {
+                $this->db->rollBack();
+                return 'Đơn hàng không ở trạng thái chờ chuyển khoản.';
+            }
+            $this->db->prepare("UPDATE orders SET payment_proof = COALESCE(?, payment_proof), payment_proof_note = ? WHERE id = ?")
+                     ->execute([$proofFile, $note ?: 'Khách đã báo chuyển khoản', $o['id']]);
+            (new PaymentTransaction())->log(
+                (int)$o['id'], 'bank_transfer', $o['order_code'] . '_CK_' . time(), (int)$o['total'], 'pending',
+                null, PaymentTransaction::settings()['bank_code'] ?? null, null,
+                $note ?: 'Khách báo đã chuyển khoản' . ($proofFile ? ' (có biên lai)' : '')
+            );
+            $this->db->commit();
+            return null;
+        } catch (Throwable $e) { if ($this->db->inTransaction()) $this->db->rollBack(); throw $e; }
     }
 
     public function forUser(int $userId): array

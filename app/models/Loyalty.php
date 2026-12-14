@@ -73,6 +73,31 @@ class Loyalty extends Model
             ? self::REVIEW_POINTS : 0;
     }
 
+    /**
+     * Thu hồi điểm khi hoàn tiền trả hàng (chạy bên trong transaction của OrderReturn::completeRefund).
+     * Trừ tỷ lệ tương ứng với điểm đơn gốc; nếu khách đã tiêu hết điểm thì trừ tối đa về 0 (không âm).
+     */
+    public function clawbackReturn(array $ret, array $order): int
+    {
+        $st = $this->db->prepare("SELECT points FROM point_transactions WHERE user_id = ? AND reason = 'order' AND ref_id = ?");
+        $st->execute([$order['user_id'], $order['id']]);
+        $earned = (int)$st->fetchColumn();
+        if ($earned <= 0) return 0;
+
+        $paidGoods = max(1, (int)$order['subtotal'] - (int)$order['discount_amount']);
+        $ratio = min(1.0, (int)$ret['refund_amount'] / $paidGoods);
+        $clawback = min($earned, (int)round($earned * $ratio));
+        if ($clawback <= 0) return 0;
+
+        $note = 'Thu hồi điểm do trả hàng ' . $ret['return_code'];
+        if (!$this->ledger((int)$order['user_id'], -$clawback, 'refund', (int)$ret['id'], $note)) return 0;
+
+        $this->db->prepare("UPDATE users SET points = GREATEST(CAST(points AS SIGNED) - ?, 0),
+                                             lifetime_points = GREATEST(CAST(lifetime_points AS SIGNED) - ?, 0)
+                            WHERE id = ?")->execute([$clawback, $clawback, $order['user_id']]);
+        return $clawback;
+    }
+
     /* ======================= ĐỔI ĐIỂM ======================= */
 
     /**

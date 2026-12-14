@@ -9,10 +9,14 @@ class CheckoutController extends Controller
         $items = $cart->items();
         if (!$items) { flash('warning', 'Giỏ hàng đang trống.'); redirect('/gio-hang'); }
 
+        $token = bin2hex(random_bytes(16));
+        $_SESSION['checkout_tokens'] = array_slice([$token => true] + ($_SESSION['checkout_tokens'] ?? []), 0, 10, true);
+
         $this->render('checkout/index', [
             'title' => 'Thanh toán', 'description' => 'Xác nhận đơn hàng và chọn phương thức thanh toán.',
             'items' => $items, 'totals' => $cart->totals($items),
             'user'  => (new User())->findById($sess['id']),
+            'checkoutToken' => $token,
         ]);
     }
 
@@ -21,6 +25,12 @@ class CheckoutController extends Controller
     {
         $sess = require_login();
         csrf_verify();
+        $token = (string)($_POST['checkout_token'] ?? '');
+        if ($token === '' || empty($_SESSION['checkout_tokens'][$token])) {
+            flash('warning', 'Yêu cầu đặt hàng này đã được xử lý. Vui lòng kiểm tra lịch sử đơn hàng.');
+            redirect('/don-hang');
+        }
+        unset($_SESSION['checkout_tokens'][$token]);
         $ship = [
             'name'    => trim($_POST['receiver_name'] ?? ''),
             'phone'   => trim($_POST['receiver_phone'] ?? ''),

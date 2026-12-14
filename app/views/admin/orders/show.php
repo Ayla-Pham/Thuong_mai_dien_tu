@@ -15,6 +15,46 @@
             <tr><td colspan="3" class="text-end">Phí vận chuyển</td><td class="text-end"><?= money($o['shipping_fee']) ?></td></tr>
             <tr class="fw-bold"><td colspan="3" class="text-end">Tổng cộng</td><td class="text-end text-danger"><?= money($o['total']) ?></td></tr>
         </table>
+        <?php if (!empty($returns)): ?>
+        <div class="card mt-3">
+            <div class="card-header fw-semibold">↩ Phiếu trả hàng liên quan</div>
+            <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+                <?php foreach ($returns as $ret): ?>
+                    <tr>
+                        <td><a href="<?= url('/admin/tra-hang/' . $ret['id']) ?>"><strong><?= e($ret['return_code']) ?></strong></a></td>
+                        <td class="small"><?= e(OrderReturn::reasonLabel($ret['reason'])) ?></td>
+                        <td class="text-end text-danger"><?= money($ret['refund_amount']) ?></td>
+                        <td><span class="badge text-bg-<?= e(OrderReturn::statusColor($ret['status'])) ?>"><?= e(OrderReturn::statusLabel($ret['status'])) ?></span></td>
+                    </tr>
+                <?php endforeach; ?>
+            </table></div>
+        </div>
+        <?php endif; ?>
+
+        <?php if (!empty($transactions)): ?>
+        <div class="card mt-3">
+            <div class="card-header fw-semibold">💳 Nhật ký giao dịch thanh toán</div>
+            <div class="table-responsive"><table class="table table-sm mb-0 align-middle small">
+                <thead><tr><th>Kênh</th><th>Mã tham chiếu / Mã GD</th><th>Ngân hàng</th><th class="text-end">Số tiền</th><th>Trạng thái</th><th>Thời gian</th></tr></thead>
+                <tbody>
+                <?php foreach ($transactions as $tx): [$tLabel, $tColor] = PaymentTransaction::STATUSES[$tx['status']] ?? [$tx['status'], 'light']; ?>
+                    <tr>
+                        <td><?= e(PaymentTransaction::PROVIDERS[$tx['provider']] ?? $tx['provider']) ?></td>
+                        <td>
+                            <code><?= e($tx['txn_ref']) ?></code>
+                            <?php if ($tx['gateway_txn_no']): ?><br><small class="text-muted">GD: <?= e($tx['gateway_txn_no']) ?></small><?php endif; ?>
+                            <?php if ($tx['note']): ?><br><span class="text-muted"><?= e($tx['note']) ?></span><?php endif; ?>
+                        </td>
+                        <td><?= e($tx['bank_code'] ?: '—') ?></td>
+                        <td class="text-end"><?= money($tx['amount']) ?></td>
+                        <td><span class="badge text-bg-<?= e($tColor) ?>"><?= e($tLabel) ?></span></td>
+                        <td class="text-muted"><?= date('d/m H:i', strtotime($tx['created_at'])) ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table></div>
+        </div>
+        <?php endif; ?>
     </div>
     <div class="col-lg-4">
         <div class="card card-body small mb-3">
@@ -22,6 +62,19 @@
             <strong class="mt-2">Giao tới</strong><?= e($o['receiver_name']) ?> – <?= e($o['receiver_phone']) ?><br><?= e($o['shipping_address']) ?>
             <?php if ($o['note']): ?><em>Ghi chú: <?= e($o['note']) ?></em><?php endif; ?>
             <strong class="mt-2">Thanh toán</strong><?= e(payment_label($o['payment_method'])) ?> – <?= $o['payment_status'] === 'paid' ? 'Đã thu tiền' : 'Chưa thu tiền' ?>
+            <?php if (!empty($o['payment_expires_at']) && $o['payment_status'] !== 'paid' && $o['status'] === 'pending'): ?>
+                <div class="text-danger">Hạn thanh toán: <?= date('H:i d/m/Y', strtotime($o['payment_expires_at'])) ?></div>
+            <?php endif; ?>
+            <?php if (!empty($o['payment_proof_note']) || !empty($o['payment_proof'])): ?>
+                <hr class="my-2">
+                <strong>Biên lai khách gửi</strong>
+                <?php if (!empty($o['payment_proof_note'])): ?><div><?= e($o['payment_proof_note']) ?></div><?php endif; ?>
+                <?php if (!empty($o['payment_proof'])): ?>
+                    <a href="<?= url('/don-hang/' . $o['order_code'] . '/bien-lai') ?>" target="_blank" class="mt-1 d-inline-block">
+                        <img src="<?= url('/don-hang/' . $o['order_code'] . '/bien-lai') ?>" class="img-thumbnail" style="max-height:160px" alt="Biên lai CK">
+                    </a>
+                <?php endif; ?>
+            <?php endif; ?>
         </div>
 
 
