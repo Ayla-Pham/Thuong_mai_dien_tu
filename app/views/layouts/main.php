@@ -17,12 +17,6 @@
 <body class="d-flex flex-column min-vh-100">
 
 
-<div class="top-bar">
-    <div class="container d-flex justify-content-between align-items-center">
-        <span><i class="bi bi-truck"></i> Giao hàng nhanh chóng trên toàn quốc</span>
-        <span><i class="bi bi-headset"></i> Đồng hành cùng bạn mỗi ngày</span>
-    </div>
-</div>
 
 <!-- HEADER -->
 <header class="main-header sticky-top">
