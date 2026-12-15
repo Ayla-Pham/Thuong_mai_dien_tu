@@ -157,7 +157,7 @@
                                 Đơn hàng
                             </a>
                         </li>
-                        <?php if ($u['role'] === 'admin'): ?>
+                        <?php if (is_backoffice($u)): ?>
                             <li class="nav-item">
                                 <a class="nav-link" href="<?= url('/admin') ?>">
                                     <i class="bi bi-speedometer2"></i> Quản trị

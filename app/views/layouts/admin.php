@@ -16,6 +16,9 @@ $pendingReturns = (new OrderReturn())->pendingCount();
 $nav['/admin/tra-hang'] = '↩ Trả hàng' . ($pendingReturns ? ' <span class="badge rounded-pill bg-warning text-dark">' . $pendingReturns . '</span>' : '');
 $nav += ['/admin/khach-hang' => '👥 Khách hàng', '/admin/ma-giam-gia' => '🏷 Mã giảm giá', '/admin/goi-doi-diem' => '🎁 Gói đổi điểm',
         '/admin/thanh-toan' => '💳 Thanh toán', '/admin/phi-van-chuyen' => '📦 Phí giao hàng', '/admin/nha-cung-cap' => '🚚 Nhà cung cấp', '/admin/hoa-don-nhap' => '📥 Hóa đơn nhập'];
+// Mục "Nhân viên" CHỈ hiện cho admin (nhân viên không thấy; server cũng chặn 403 nếu gõ thẳng URL)
+$me = auth_user();
+if ($me['role'] === 'admin') $nav['/admin/nhan-vien'] = '🧑‍💼 Nhân viên';
 // Mục tin nhắn kèm huy hiệu số tin khách chưa được đọc
 $unreadChat = (new Chat())->adminUnreadTotal();
 $nav['/admin/tin-nhan'] ='💬 Tin nhắn' . ($unreadChat ? ' <span class="badge rounded-pill bg-danger">' . $unreadChat . '</span>' : '');
@@ -25,7 +28,8 @@ $path = '/' . trim(preg_replace('#^' . preg_quote(BASE_URL, '#') . '#', '', pars
     <div class="container-fluid">
         <button class="navbar-toggler d-lg-none" data-bs-toggle="collapse" data-bs-target="#side"><span class="navbar-toggler-icon"></span></button>
         <a class="navbar-brand" href="<?= url('/admin') ?>">⚙️ BookStore Admin</a>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 align-items-center">
+            <span class="text-white-50 small d-none d-md-inline"><?= e($me['full_name']) ?> · <?= $me['role'] === 'admin' ? 'Quản trị viên' : 'Nhân viên' ?></span>
             <a class="btn btn-outline-light btn-sm" href="<?= url('/') ?>" target="_blank">Xem website</a>
             <form method="post" action="<?= url('/dang-xuat') ?>"><?= csrf_field() ?><button class="btn btn-warning btn-sm">Đăng xuất</button></form>
         </div>

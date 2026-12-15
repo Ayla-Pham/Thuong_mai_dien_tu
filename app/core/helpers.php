@@ -58,13 +58,49 @@ function require_login(): array
     return auth_user();
 }
 
-/** Bắt buộc quyền admin (phân quyền); không đủ quyền trả 403. */
+/**
+ * PHÂN QUYỀN 3 vai trò (cột users.role):
+ *  - customer: khách hàng, chỉ dùng website bán hàng.
+ *  - staff   : nhân viên, vào được trang quản trị NHƯNG KHÔNG có chức năng quản lý nhân viên.
+ *  - admin   : quản trị viên, toàn quyền (kể cả tạo/khóa tài khoản nhân viên).
+ */
+
+/** Tài khoản thuộc đội ngũ quản trị (admin hoặc nhân viên)? */
+function is_backoffice(?array $u): bool
+{
+    return $u !== null && in_array($u['role'], ['admin', 'staff'], true);
+}
+
+/** Chỉ ADMIN mới qua được (dùng cho chức năng nhạy cảm như quản lý nhân viên). */
 function require_admin(): array
 {
-    $u = require_login();
+    $u = require_staff();
     if ($u['role'] !== 'admin') {
         http_response_code(403);
+        exit('403 - Chỉ quản trị viên mới có quyền truy cập trang này');
+    }
+    return $u;
+}
+
+/**
+ * Admin hoặc nhân viên đều vào được trang quản trị.
+ * Với nhân viên, mỗi lần vào lại kiểm tra DB: nếu admin vừa khóa tài khoản thì bị đăng xuất ngay
+ * (nếu chỉ kiểm tra lúc đăng nhập thì nhân viên đang đăng nhập vẫn dùng được cho tới khi thoát).
+ */
+function require_staff(): array
+{
+    $u = require_login();
+    if (!is_backoffice($u)) {
+        http_response_code(403);
         exit('403 - Bạn không có quyền truy cập trang này');
+    }
+    if ($u['role'] === 'staff') {
+        $row = (new User())->findById((int)$u['id']);
+        if (!$row || !$row['is_active'] || $row['role'] !== 'staff') {
+            unset($_SESSION['user']);
+            flash('danger', 'Tài khoản nhân viên đã bị khóa hoặc không còn hiệu lực.');
+            redirect('/dang-nhap');
+        }
     }
     return $u;
 }

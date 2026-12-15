@@ -8,7 +8,7 @@ CREATE DATABASE bookstore CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE bookstore;
 
 -- ---------------------------------------------------------------------
--- 1. USERS: khách hàng và quản trị viên (phân quyền bằng cột role)
+-- 1. USERS: khách hàng, nhân viên và quản trị viên (phân quyền bằng cột role)
 -- ---------------------------------------------------------------------
 CREATE TABLE users (
     id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -17,7 +17,7 @@ CREATE TABLE users (
     password    VARCHAR(255) NOT NULL,                  -- lưu hash bcrypt (password_hash), KHÔNG lưu mật khẩu thô
     phone       VARCHAR(20)  NULL,
     address     VARCHAR(255) NULL,
-    role        ENUM('customer','admin') NOT NULL DEFAULT 'customer',
+    role        ENUM('customer','admin','staff') NOT NULL DEFAULT 'customer',   -- staff = nhân viên (không được quản lý nhân viên)
     is_active   TINYINT(1)   NOT NULL DEFAULT 1,        -- 0 = khóa tài khoản
     points          INT UNSIGNED NOT NULL DEFAULT 0,    -- điểm hiện có (dùng để đổi voucher)
     lifetime_points INT UNSIGNED NOT NULL DEFAULT 0,    -- tổng điểm tích lũy trọn đời (xếp hạng thành viên)

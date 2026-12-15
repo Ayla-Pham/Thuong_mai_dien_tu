@@ -79,6 +79,15 @@ $router->post('/admin/phi-van-chuyen/them', 'AdminShippingController@add');
 $router->post('/admin/phi-van-chuyen/dong-loat', 'AdminShippingController@bulk');
 $router->post('/admin/phi-van-chuyen/{id}/xoa', 'AdminShippingController@delete');
 
+// --- Quản lý nhân viên (CHỈ ADMIN: AdminStaffController gọi require_admin(), nhân viên bị 403) ---
+$router->get('/admin/nhan-vien', 'AdminStaffController@index');
+$router->get('/admin/nhan-vien/them', 'AdminStaffController@create');
+$router->post('/admin/nhan-vien', 'AdminStaffController@store');
+$router->get('/admin/nhan-vien/{id}/sua', 'AdminStaffController@edit');
+$router->post('/admin/nhan-vien/{id}', 'AdminStaffController@update');
+$router->post('/admin/nhan-vien/{id}/mat-khau', 'AdminStaffController@resetPassword');
+$router->post('/admin/nhan-vien/{id}/khoa', 'AdminStaffController@toggle');
+
 // --- Tài khoản ---
 $router->get('/dang-ky', 'AuthController@showRegister');
 $router->post('/dang-ky', 'AuthController@register');

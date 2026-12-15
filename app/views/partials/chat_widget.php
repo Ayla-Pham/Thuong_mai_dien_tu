@@ -4,7 +4,7 @@
  * Khách chưa đăng nhập bấm vào sẽ thấy lời mời đăng nhập.
  */
 $chatUser = auth_user();
-if ($chatUser && $chatUser['role'] === 'admin') return;
+if (is_backoffice($chatUser)) return;   // admin/nhân viên trả lời chat ở trang quản trị, không cần khung chat của khách
 ?>
 <link rel="stylesheet" href="<?= asset('css/chat.css') ?>">
 <button id="chat-fab" type="button" aria-label="Chat với cửa hàng" title="Chat với cửa hàng">💬<span class="badge rounded-pill bg-danger d-none" id="chat-badge">0</span></button>
