@@ -136,23 +136,34 @@ class Order extends Model
         } catch (Throwable $e) { $this->db->rollBack(); throw $e; }
     }
 
-    /** Xác nhận đã nhận tiền (vd: kiểm tra chuyển khoản xong). Ghi log vào payment_transactions. */
-    public function setPaid(int $id, bool $paid): void
+    /**
+     * Xác nhận đã thu tiền (chỉ thực hiện 1 lần duy nhất, không cho đảo ngược về chưa thu).
+     * Bọc transaction + FOR UPDATE để chống bấm đúp ghi trùng nhật ký giao dịch.
+     * @return bool true nếu vừa chuyển sang đã thu tiền, false nếu đơn đã thu trước đó hoặc đã hủy
+     */
+    public function setPaid(int $id): bool
     {
-        $st = $this->db->prepare("SELECT * FROM orders WHERE id = ? AND status <> 'cancelled'");
-        $st->execute([$id]);
-        $o = $st->fetch();
-        if (!$o) return;
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare("SELECT * FROM orders WHERE id = ? FOR UPDATE");
+            $st->execute([$id]);
+            $o = $st->fetch();
+            if (!$o || $o['status'] === 'cancelled' || $o['payment_status'] === 'paid') {
+                $this->db->rollBack();
+                return false;
+            }
 
-        $this->db->prepare("UPDATE orders SET payment_status = ? WHERE id = ?")
-                 ->execute([$paid ? 'paid' : 'unpaid', $id]);
-
-        if ($paid && $o['payment_status'] !== 'paid') {
+            $this->db->prepare("UPDATE orders SET payment_status = 'paid' WHERE id = ?")->execute([$id]);
             $provider = in_array($o['payment_method'], ['cod', 'bank_transfer', 'vnpay'], true) ? $o['payment_method'] : 'bank_transfer';
             (new PaymentTransaction())->log(
                 (int)$o['id'], $provider, $o['order_code'] . '_ADMIN', (int)$o['total'], 'success',
                 null, null, 'ADMIN', 'Admin xác nhận đã thu tiền'
             );
+            $this->db->commit();
+            return true;
+        } catch (Throwable $e) {
+            if ($this->db->inTransaction()) $this->db->rollBack();
+            throw $e;
         }
     }
 

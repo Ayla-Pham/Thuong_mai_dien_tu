@@ -35,8 +35,11 @@ class AdminOrderController extends AdminController
     public function updatePayment(string $id): void
     {
         csrf_verify();
-        (new Order())->setPaid((int)$id, ($_POST['paid'] ?? '') === '1');
-        flash('success', 'Đã cập nhật trạng thái thanh toán.');
+        if ((new Order())->setPaid((int)$id)) {
+            flash('success', 'Đã xác nhận thu tiền cho đơn hàng.');
+        } else {
+            flash('info', 'Đơn hàng này đã được đánh dấu thu tiền trước đó hoặc đã hủy.');
+        }
         redirect("/admin/don-hang/$id");
     }
 }

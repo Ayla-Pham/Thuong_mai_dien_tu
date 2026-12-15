@@ -90,11 +90,10 @@
         </form>
         <?php endif; ?>
 
-        <?php if ($o['status'] !== 'cancelled'): ?>
-        <form method="post" action="<?= url('/admin/don-hang/' . $o['id'] . '/thanh-toan') ?>">
+        <?php if ($o['status'] !== 'cancelled' && $o['payment_status'] !== 'paid'): ?>
+        <form method="post" action="<?= url('/admin/don-hang/' . $o['id'] . '/thanh-toan') ?>" onsubmit="if (!confirm('Xác nhận đã thu tiền cho đơn hàng này? Thao tác không thể hoàn tác.')) return false; this.querySelector('button').disabled = true;">
             <?= csrf_field() ?>
-            <input type="hidden" name="paid" value="<?= $o['payment_status'] === 'paid' ? '0' : '1' ?>">
-            <button class="btn btn-sm btn-outline-success"><?= $o['payment_status'] === 'paid' ? 'Đánh dấu chưa thu tiền' : 'Đánh dấu đã thu tiền' ?></button>
+            <button class="btn btn-sm btn-outline-success">✓ Đánh dấu đã thu tiền</button>
         </form>
         <?php endif; ?>
     </div>
