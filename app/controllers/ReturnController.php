@@ -121,7 +121,7 @@ class ReturnController extends Controller
     {
         $sess = require_login();
         $ret = (new OrderReturn())->findByCode($returnCode);
-        if (!$ret || ((int)$ret['user_id'] !== $sess['id'] && $sess['role'] !== 'admin')) {
+        if (!$ret || ((int)$ret['user_id'] !== $sess['id'] && !is_backoffice($sess))) {
             http_response_code(403);
             exit('403 - Không có quyền xem tệp này.');
         }

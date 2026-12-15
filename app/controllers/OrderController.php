@@ -114,7 +114,7 @@ class OrderController extends Controller
         $st = $db->prepare("SELECT user_id, payment_proof FROM orders WHERE order_code = ?");
         $st->execute([$code]);
         $o = $st->fetch();
-        if (!$o || ((int)$o['user_id'] !== $sess['id'] && $sess['role'] !== 'admin')) {
+        if (!$o || ((int)$o['user_id'] !== $sess['id'] && !is_backoffice($sess))) {
             http_response_code(403);
             exit('403 - Không có quyền xem tệp này.');
         }

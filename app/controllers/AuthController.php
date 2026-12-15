@@ -69,7 +69,7 @@ class AuthController extends Controller
         unset($_SESSION['old']);
         $this->loginAs($user);
         flash('success', 'Đăng nhập thành công.');
-        redirect($user['role'] === 'admin' ? '/admin' : '/');
+        redirect(is_backoffice($user) ? '/admin' : '/');   // admin + nhân viên vào thẳng trang quản trị
     }
 
     /** POST /dang-xuat */
