@@ -15,7 +15,7 @@ $nav = ['/admin' => '📊 Tổng quan', '/admin/san-pham' => '📚 Sản phẩm'
 $pendingReturns = (new OrderReturn())->pendingCount();
 $nav['/admin/tra-hang'] = '↩ Trả hàng' . ($pendingReturns ? ' <span class="badge rounded-pill bg-warning text-dark">' . $pendingReturns . '</span>' : '');
 $nav += ['/admin/khach-hang' => '👥 Khách hàng', '/admin/ma-giam-gia' => '🏷 Mã giảm giá', '/admin/goi-doi-diem' => '🎁 Gói đổi điểm',
-        '/admin/thanh-toan' => '💳 Thanh toán', '/admin/nha-cung-cap' => '🚚 Nhà cung cấp', '/admin/hoa-don-nhap' => '📥 Hóa đơn nhập'];
+        '/admin/thanh-toan' => '💳 Thanh toán', '/admin/phi-van-chuyen' => '📦 Phí giao hàng', '/admin/nha-cung-cap' => '🚚 Nhà cung cấp', '/admin/hoa-don-nhap' => '📥 Hóa đơn nhập'];
 // Mục tin nhắn kèm huy hiệu số tin khách chưa được đọc
 $unreadChat = (new Chat())->adminUnreadTotal();
 $nav['/admin/tin-nhan'] ='💬 Tin nhắn' . ($unreadChat ? ' <span class="badge rounded-pill bg-danger">' . $unreadChat . '</span>' : '');

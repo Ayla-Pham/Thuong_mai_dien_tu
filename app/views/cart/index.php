@@ -66,10 +66,8 @@
             <dl class="row mb-0">
                 <dt class="col-6 fw-normal">Tạm tính</dt><dd class="col-6 text-end"><?= money($totals['subtotal']) ?></dd>
                 <dt class="col-6 fw-normal">Giảm giá</dt><dd class="col-6 text-end text-success">-<?= money($totals['discount']) ?></dd>
-                <dt class="col-6 fw-normal">Phí vận chuyển</dt><dd class="col-6 text-end"><?= $totals['shipping'] ? money($totals['shipping']) : 'Miễn phí' ?></dd>
                 <dt class="col-6">Tổng cộng</dt><dd class="col-6 text-end fs-5 fw-bold text-danger"><?= money($totals['total']) ?></dd>
             </dl>
-            <small class="text-muted">Miễn phí ship cho đơn từ <?= money(Cart::FREE_SHIP_FROM) ?>.</small>
             <a href="<?= url('/thanh-toan') ?>" class="btn btn-primary mt-3">Tiến hành thanh toán</a>
         </div>
     </div>

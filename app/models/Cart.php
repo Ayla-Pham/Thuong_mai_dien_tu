@@ -6,9 +6,6 @@
  */
 class Cart extends Model
 {
-    public const FREE_SHIP_FROM = 300000;   // miễn phí vận chuyển từ mức này
-    public const SHIP_FEE       = 20000;
-
     /** Tổng số lượng sản phẩm trong giỏ (hiển thị badge ở menu). */
     public static function count(): int
     {
@@ -100,8 +97,12 @@ class Cart extends Model
         return $items;
     }
 
-    /** Tổng hợp tiền: tạm tính, giảm giá (mã trong session), phí ship, tổng cộng. */
-    public function totals(array $items): array
+    /**
+     * Tổng hợp tiền: tạm tính, giảm giá (mã trong session), phí ship, tổng cộng.
+     * @param array|null $ward phường/xã giao hàng (dòng shipping_wards). Chưa chọn (null) thì chưa tính ship:
+     *                         'ship_known' = false và tổng cộng chưa gồm phí ship.
+     */
+    public function totals(array $items, ?array $ward = null): array
     {
         $subtotal = array_sum(array_column($items, 'line_total'));
         $discount = 0; $coupon = null; $error = null;
@@ -111,9 +112,10 @@ class Cart extends Model
             [$discount, $error] = Coupon::evaluate($coupon, $subtotal, auth_user()['id'] ?? null);
             if ($error) { unset($_SESSION['coupon']); $coupon = null; }   // mã không còn hợp lệ -> gỡ
         }
-        $shipping = ($subtotal === 0 || $subtotal >= self::FREE_SHIP_FROM) ? 0 : self::SHIP_FEE;
+        $shipping = Shipping::feeFor($ward, $subtotal);   // phí theo phường/xã, miễn phí nếu đủ ngưỡng
         return [
             'subtotal' => $subtotal, 'discount' => $discount, 'shipping' => $shipping,
+            'ship_known' => $ward !== null,
             'total' => $subtotal - $discount + $shipping, 'coupon' => $coupon, 'coupon_error' => $error,
         ];
     }
