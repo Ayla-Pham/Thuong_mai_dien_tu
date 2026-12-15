@@ -2,7 +2,7 @@
 /**
  * Loyalty: HẠNG THÀNH VIÊN "MỌT SÁCH" & ĐỔI ĐIỂM LẤY VOUCHER.
  *
- *  - Cộng điểm: hoàn thành đơn (1 điểm / 1.000đ tiền hàng thực trả × hệ số hạng), đánh giá sản phẩm lần đầu (+20).
+ *  - Cộng điểm: hoàn thành đơn (1 điểm / 10.000đ tiền hàng subtotal × hệ số hạng), đánh giá sản phẩm lần đầu (+5).
  *  - Hạng tính theo lifetime_points (tổng điểm trọn đời) => đổi quà không làm tụt hạng.
  *  - Đổi điểm theo MẪU GÓI do admin tạo (loyalty_rewards) => sinh MÃ CÁ NHÂN trong coupons
  *    (user_id, reward_id, snapshot giá trị giảm, hạn = ngày đổi + valid_days, dùng 1 lần).
@@ -17,7 +17,7 @@ class Loyalty extends Model
         ['min' => 1000, 'name' => 'Học Giả',  'icon' => '🥇', 'rate' => 1.5],
     ];
 
-    public const REVIEW_POINTS = 20;
+    public const REVIEW_POINTS = 5;
 
     /* ======================= HẠNG ======================= */
 
@@ -55,13 +55,13 @@ class Loyalty extends Model
         return true;
     }
 
-    /** Gọi khi đơn chuyển sang "completed". Hệ số theo hạng TẠI THỜI ĐIỂM hoàn thành. @return int số điểm được cộng */
+    /** Gọi khi đơn chuyển sang "completed". 1 điểm = 10.000đ theo subtotal × hệ số hạng (chống cộng trùng). */
     public function awardOrder(array $order): int
     {
         $st = $this->db->prepare("SELECT lifetime_points FROM users WHERE id = ? FOR UPDATE");
         $st->execute([$order['user_id']]);
         $rate = self::tier((int)$st->fetchColumn())['current']['rate'];
-        $points = (int)floor(((int)$order['subtotal'] - (int)$order['discount_amount']) / 1000 * $rate);
+        $points = (int)floor((int)$order['subtotal'] / 10000 * $rate);
         $note = 'Hoàn thành đơn ' . $order['order_code'] . ($rate > 1 ? " (x$rate)" : '');
         return $this->earn((int)$order['user_id'], $points, 'order', (int)$order['id'], $note) ? $points : 0;
     }

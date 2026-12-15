@@ -35,7 +35,7 @@ $stateBadge  = ['usable' => ['success', 'Có thể dùng'], 'used' => ['secondar
 </div>
 
 <div class="alert alert-light border small">
-    <strong>Cách tích điểm:</strong> mỗi 1.000đ tiền hàng (sau giảm giá) của đơn <em>đã hoàn thành</em> = 1 điểm × hệ số hạng;
+    <strong>Cách tích điểm:</strong> mỗi 10.000đ tiền hàng (tạm tính) của đơn <em>đã hoàn thành</em> = 1 điểm × hệ số hạng;
     đánh giá sản phẩm đã mua lần đầu +<?= Loyalty::REVIEW_POINTS ?> điểm. Hạng xét theo tổng điểm trọn đời nên đổi quà không bị tụt hạng.
     <span class="d-block mt-1">
         <?php foreach (Loyalty::TIERS as $tt): ?>
