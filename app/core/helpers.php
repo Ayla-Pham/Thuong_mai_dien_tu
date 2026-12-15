@@ -13,10 +13,20 @@ function url(string $path = ''): string
     return BASE_URL . '/' . ltrim($path, '/');
 }
 
-/** Đường dẫn tới file tĩnh trong public/assets. */
+/**
+ * Đường dẫn tới file tĩnh trong public/assets, kèm tham số phiên bản "?v=<thời điểm sửa file>".
+ *
+ * Vì sao cần: trình duyệt lưu (cache) CSS/JS rất lâu. Sau khi `git pull`, HTML đã là bản mới nhưng nếu
+ * URL của style.css vẫn y như cũ thì trình duyệt dùng lại bản CSS cũ => giao diện vỡ (logo, ảnh to bất thường...).
+ * Mỗi lần file thay đổi (pull về, sửa tay) thì thời điểm sửa đổi đổi => URL đổi => trình duyệt tải bản mới.
+ * File không tồn tại (ví dụ ảnh thiếu) thì trả URL bình thường, không gắn phiên bản.
+ */
 function asset(string $path): string
 {
-    return BASE_URL . '/public/assets/' . ltrim($path, '/');
+    $path = ltrim($path, '/');
+    $url  = BASE_URL . '/public/assets/' . $path;
+    $file = ROOT_PATH . '/public/assets/' . $path;
+    return is_file($file) ? $url . '?v=' . filemtime($file) : $url;
 }
 
 /** Chuyển hướng sang trang khác rồi dừng script. */
