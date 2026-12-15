@@ -8,11 +8,14 @@ class Order extends Model
      *  2. SELECT ... FOR UPDATE: khóa dòng sản phẩm, 2 khách mua cùng lúc sẽ phải xếp hàng,
      *     không thể cùng "giành" món cuối cùng (tránh bán quá tồn kho).
      *  3. Giá lấy lại từ DB tại thời điểm khóa (không tin dữ liệu từ giỏ hàng).
-     *  4. Trừ kho, tăng sold_count, ghi đơn + chi tiết (lưu snapshot tên/giá), tăng lượt dùng mã.
+     *  4. Phí ship tính lại từ bảng shipping_wards (không tin số tiền từ trình duyệt); địa chỉ đầy đủ
+     *     và tên phường/xã đều lấy từ cùng một lần đọc trong transaction nên luôn khớp nhau.
+     *  5. Trừ kho, tăng sold_count, ghi đơn + chi tiết (lưu snapshot tên/giá), tăng lượt dùng mã.
      *
      * @param array $cart  [product_id => qty]
+     * @param array $ship  ['name','phone','detail' (số nhà, đường),'ward_id' (shipping_wards.id),'note']
      * @return string mã đơn hàng
-     * @throws RuntimeException khi hết hàng / mã giảm giá không hợp lệ
+     * @throws RuntimeException khi hết hàng / mã giảm giá không hợp lệ / phường-xã không còn giao hàng
      */
     public function place(int $userId, array $cart, array $ship, string $payment, ?string $couponCode): string
     {
@@ -41,15 +44,19 @@ class Order extends Model
                 $this->db->prepare("UPDATE coupons SET used_count = used_count + 1 WHERE id = ?")->execute([$couponId]);
             }
 
-            $shipping = $subtotal >= Cart::FREE_SHIP_FROM ? 0 : Cart::SHIP_FEE;
+            // Phí ship: đọc lại phường/xã từ DB trong transaction (không tin số tiền trình duyệt gửi lên)
+            $ward = (new Shipping())->findActive((int)$ship['ward_id']);
+            if (!$ward) throw new RuntimeException('Phường/xã giao hàng không hợp lệ hoặc cửa hàng tạm ngưng giao tới khu vực này.');
+            $address  = $ship['detail'] . ', ' . $ward['name'] . ', ' . Shipping::CITY;   // vd: 12/3 Nguyễn Chí Thanh, Phường Hòa Hưng, TP. Hồ Chí Minh
+            $shipping = Shipping::feeFor($ward, $subtotal);
             $total = $subtotal - $discount + $shipping;
             $code  = 'DH' . date('YmdHis') . random_int(10, 99);
             $expiresAt = $this->expiryFor($payment);
 
-            $this->db->prepare("INSERT INTO orders (user_id, coupon_id, order_code, receiver_name, receiver_phone, shipping_address,
+            $this->db->prepare("INSERT INTO orders (user_id, coupon_id, order_code, receiver_name, receiver_phone, shipping_address, shipping_ward,
                         note, subtotal, discount_amount, shipping_fee, total, payment_method, payment_expires_at)
-                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-                ->execute([$userId, $couponId, $code, $ship['name'], $ship['phone'], $ship['address'], $ship['note'] ?: null,
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+                ->execute([$userId, $couponId, $code, $ship['name'], $ship['phone'], $address, $ward['name'], $ship['note'] ?: null,
                            $subtotal, $discount, $shipping, $total, $payment, $expiresAt]);
             $orderId = (int)$this->db->lastInsertId();
 
