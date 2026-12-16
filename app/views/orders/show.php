@@ -97,7 +97,7 @@ $idx = array_search($o['status'], array_keys($steps), true);
         <?php if ($o['payment_method'] === 'vnpay' && $o['payment_status'] !== 'paid' && $o['status'] === 'pending' && VnPay::enabled()): ?>
             <form method="post" action="<?= url('/don-hang/' . $o['order_code'] . '/thanh-toan-lai') ?>" class="mt-3">
                 <?= csrf_field() ?>
-                <button class="btn btn-primary btn-sm">💳 Thanh toán lại với VNPay <?= VnPay::isDemoMode() ? '(Demo)' : '' ?></button>
+                <button class="btn btn-primary btn-sm">💳 Thanh toán lại với VNPay</button>
                 <?php if (!empty($o['payment_expires_at'])): ?>
                     <div class="small text-danger mt-1">Hạn thanh toán: <?= date('H:i d/m/Y', strtotime($o['payment_expires_at'])) ?></div>
                 <?php endif; ?>

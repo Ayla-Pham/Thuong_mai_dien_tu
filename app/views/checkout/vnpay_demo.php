@@ -1,14 +1,14 @@
 <?php
 $step = (int)($demo['step'] ?? 1);
 $remainingSec = max(0, (int)($demo['expiresAt'] - time()));
-$maskedCard = $demo['cardNo'] ? substr($demo['cardNo'], 0, 4) . ' **** **** ' . substr($demo['cardNo'], -4) : '';
+$cardNo = $card['no'] ?? '';
+$maskedCard = $cardNo ? substr($cardNo, 0, 4) . ' **** **** ' . substr($cardNo, -4) : '';
 ?>
 <div class="mx-auto" style="max-width:860px">
     <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
         <div>
             <span class="badge bg-primary fs-6">VNPAY</span>
-            <span class="badge bg-warning text-dark ms-1">Sandbox nội bộ</span>
-            <span class="small text-muted ms-2">Môi trường thanh toán giả lập (không trừ tiền thật)</span>
+            <span class="fw-semibold ms-2">Cổng thanh toán trực tuyến VNPay</span>
         </div>
         <div class="small">Giao dịch hết hạn sau: <strong class="text-danger" id="demo-timer">--:--</strong></div>
     </div>
@@ -49,22 +49,22 @@ $maskedCard = $demo['cardNo'] ? substr($demo['cardNo'], 0, 4) . ' **** **** ' . 
 
                         <label class="form-label small">Ngân hàng *</label>
                         <select name="bank_code" id="sb-bank" class="form-select mb-2" required>
-                            <?php $ob = $_SESSION['old']['bank_code'] ?? 'NCB'; ?>
-                            <option value="NCB" <?= $ob === 'NCB' ? 'selected' : '' ?>>NCB - Ngân hàng Quốc Dân</option>
-                            <option value="VCB" <?= $ob === 'VCB' ? 'selected' : '' ?>>VCB - Vietcombank</option>
+                            <?php $ob = $_SESSION['old']['bank_code'] ?? 'NCB'; foreach ($banks as $bCode => $bName): ?>
+                                <option value="<?= e($bCode) ?>" <?= $ob === $bCode ? 'selected' : '' ?>><?= e($bName) ?></option>
+                            <?php endforeach; ?>
                         </select>
 
-                        <label class="form-label small">Số thẻ / Số tài khoản *</label>
+                        <label class="form-label small">Số thẻ / Số tài khoản (12–19 chữ số) *</label>
                         <input name="card_no" id="sb-card" class="form-control mb-2" required maxlength="25"
-                               placeholder="VD: 9704198526191432198" value="<?= old('card_no') ?>">
+                               placeholder="Nhập số thẻ / số tài khoản" value="<?= old('card_no') ?>">
 
                         <label class="form-label small">Tên chủ thẻ (in hoa, không dấu) *</label>
                         <input name="card_holder" id="sb-holder" class="form-control mb-2 text-uppercase" required maxlength="60"
-                               placeholder="VD: NGUYEN VAN A" value="<?= old('card_holder') ?>">
+                               placeholder="Nhập tên chủ thẻ" value="<?= old('card_holder') ?>">
 
                         <label class="form-label small">Ngày phát hành (MM/YY) *</label>
                         <input name="card_issued" id="sb-issued" class="form-control mb-3" required maxlength="5"
-                               placeholder="VD: 07/15" value="<?= old('card_issued') ?>">
+                               placeholder="MM/YY" value="<?= old('card_issued') ?>">
 
                         <div class="d-flex gap-2">
                             <button class="btn btn-primary flex-grow-1">Tiếp tục →</button>
@@ -75,12 +75,11 @@ $maskedCard = $demo['cardNo'] ? substr($demo['cardNo'], 0, 4) . ' **** **** ' . 
                 <?php else: ?>
                     <h2 class="h6 mb-2">Xác thực giao dịch bằng mã OTP</h2>
                     <p class="small text-muted mb-3">
-                        Ngân hàng <strong><?= e($card['bank'] ?? '') ?></strong> đã gửi mã xác thực OTP cho thẻ
+                        Ngân hàng <strong><?= e($banks[$card['bank']] ?? $card['bank']) ?></strong> đã gửi mã xác thực OTP cho thẻ
                         <code><?= e($maskedCard) ?></code> (<?= e($card['holder'] ?? '') ?>).
                     </p>
-                    <div class="alert alert-info small py-2 mb-3 d-flex justify-content-between align-items-center">
-                        <span>Mã OTP ảo (Sandbox): <strong class="fs-6"><?= e($card['otp'] ?? '123456') ?></strong></span>
-                        <button type="button" class="btn btn-sm btn-outline-primary" onclick="document.getElementById('sb-otp').value='<?= e($card['otp'] ?? '123456') ?>'">Điền OTP</button>
+                    <div class="alert alert-info small py-2 mb-3">
+                        Mã OTP xác thực: <strong class="fs-6"><?= e($card['otp'] ?? VnpayController::SANDBOX_OTP) ?></strong>
                     </div>
                     <form method="post" action="<?= url('/thanh-toan/vnpay-demo') ?>">
                         <?= csrf_field() ?>
@@ -101,39 +100,10 @@ $maskedCard = $demo['cardNo'] ? substr($demo['cardNo'], 0, 4) . ' **** **** ' . 
             </div>
         </div>
     </div>
-
-    <?php if ($step === 1): ?>
-    <!-- Bảng thẻ test Sandbox để người dùng gõ tay hoặc bấm điền nhanh -->
-    <div class="card mt-4 border-info">
-        <div class="card-header bg-info-subtle small fw-semibold">🧪 Danh sách tài khoản / thẻ test Sandbox (OTP mặc định: <code>123456</code>)</div>
-        <div class="table-responsive">
-            <table class="table table-sm align-middle mb-0 small">
-                <thead><tr><th>Kịch bản</th><th>Ngân hàng</th><th>Số thẻ</th><th>Chủ thẻ</th><th>Ngày PH</th><th></th></tr></thead>
-                <tbody>
-                <?php foreach ($testCards as $no => $c): ?>
-                    <tr>
-                        <td><?= e($c['label']) ?></td>
-                        <td><span class="badge text-bg-light border"><?= e($c['bank']) ?></span></td>
-                        <td><code><?= e($no) ?></code></td>
-                        <td><?= e($c['holder']) ?></td>
-                        <td><?= e($c['issued']) ?></td>
-                        <td class="text-end">
-                            <button type="button" class="btn btn-sm btn-outline-primary fill-card"
-                                    data-bank="<?= e($c['bank']) ?>" data-no="<?= e($no) ?>"
-                                    data-holder="<?= e($c['holder']) ?>" data-issued="<?= e($c['issued']) ?>">Điền nhanh</button>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
-    <?php endif; ?>
 </div>
 
 <script>
 (() => {
-    // Đếm ngược 15 phút phiên giao dịch
     let left = <?= $remainingSec ?>;
     const el = document.getElementById('demo-timer');
     function tick() {
@@ -143,13 +113,5 @@ $maskedCard = $demo['cardNo'] ? substr($demo['cardNo'], 0, 4) . ' **** **** ' . 
         if (left > 0) { left--; setTimeout(tick, 1000); }
     }
     tick();
-
-    // Nút điền nhanh thông tin thẻ test
-    document.querySelectorAll('.fill-card').forEach(btn => btn.addEventListener('click', () => {
-        document.getElementById('sb-bank').value   = btn.dataset.bank;
-        document.getElementById('sb-card').value   = btn.dataset.no;
-        document.getElementById('sb-holder').value = btn.dataset.holder;
-        document.getElementById('sb-issued').value = btn.dataset.issued;
-    }));
 })();
 </script>

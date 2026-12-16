@@ -1,39 +1,37 @@
 <?php
 /**
- * Xử lý thanh toán VNPay (Sandbox thật + Cổng Sandbox nội bộ 2 bước: Nhập thẻ -> Nhập OTP).
+ * Xử lý thanh toán VNPay (Sandbox thật + Cổng thanh toán VNPay 2 bước: Nhập thẻ -> Nhập OTP).
  *  - retry(): khách bấm "Thanh toán lại" -> chuyển sang cổng VNPay.
- *  - demo() / demoSubmit(): Cổng VNPay Sandbox nội bộ (nhập thẻ/STK ảo + OTP ảo -> chạy IPN + ký HMAC-SHA512).
+ *  - demo() / demoSubmit(): Cổng VNPay 2 bước (nhận mọi thẻ 12–19 số của 12 ngân hàng VN + OTP 123456 -> chạy IPN + HMAC-SHA512).
  *  - return(): trình duyệt khách quay về website sau khi thanh toán.
  *  - ipn(): VNPay gọi trực tiếp máy chủ để báo kết quả.
  */
 class VnpayController extends Controller
 {
-    /** Bộ thẻ test ảo chuẩn VNPay Sandbox (0% dữ liệu thật). */
-    public const SANDBOX_CARDS = [
-        '9704198526191432198' => [
-            'bank'   => 'NCB',
-            'holder' => 'NGUYEN VAN A',
-            'issued' => '07/15',
-            'otp'    => '123456',
-            'result' => '00',
-            'label'  => 'Thẻ thanh toán thành công (NCB)',
-        ],
-        '9704366801234567890' => [
-            'bank'   => 'VCB',
-            'holder' => 'TRAN THI C',
-            'issued' => '08/18',
-            'otp'    => '123456',
-            'result' => '00',
-            'label'  => 'Thẻ thanh toán thành công (Vietcombank)',
-        ],
-        '9704198526191432199' => [
-            'bank'   => 'NCB',
-            'holder' => 'NGUYEN VAN B',
-            'issued' => '07/15',
-            'otp'    => '123456',
-            'result' => '51',
-            'label'  => 'Thẻ không đủ số dư (lỗi mã 51)',
-        ],
+    public const SANDBOX_OTP = '123456';
+
+    /** Danh sách ngân hàng hỗ trợ thanh toán thẻ nội địa trên cổng VNPay. */
+    public const SANDBOX_BANKS = [
+        'NCB'  => 'NCB - Ngân hàng Quốc Dân',
+        'VCB'  => 'VCB - Vietcombank',
+        'TCB'  => 'TCB - Techcombank',
+        'MB'   => 'MB - Ngân hàng Quân Đội',
+        'BIDV' => 'BIDV - Ngân hàng Đầu tư & Phát triển',
+        'ICB'  => 'ICB - VietinBank',
+        'ACB'  => 'ACB - Ngân hàng Á Châu',
+        'VPB'  => 'VPB - VPBank',
+        'TPB'  => 'TPB - TPBank',
+        'STB'  => 'STB - Sacombank',
+        'VIB'  => 'VIB - Ngân hàng Quốc Tế',
+        'SHB'  => 'SHB - Ngân hàng Sài Gòn - Hà Nội',
+    ];
+
+    /** Một vài thẻ mẫu điền nhanh (khách vẫn có thể tự nhập bất kỳ số thẻ 12–19 chữ số nào). */
+    public const SAMPLE_CARDS = [
+        '9704198526191432198' => ['bank' => 'NCB', 'holder' => 'NGUYEN VAN A', 'issued' => '07/15', 'label' => 'Thanh toán thành công'],
+        '9704366801234567890' => ['bank' => 'VCB', 'holder' => 'TRAN THI B',   'issued' => '08/18', 'label' => 'Thanh toán thành công'],
+        '9704198526191432199' => ['bank' => 'NCB', 'holder' => 'NGUYEN VAN C', 'issued' => '07/15', 'label' => 'Không đủ số dư (đuôi 99 → mã 51)'],
+        '9704198526191432188' => ['bank' => 'MB',  'holder' => 'LE VAN D',     'issued' => '05/20', 'label' => 'Thẻ bị khóa (đuôi 88 → mã 12)'],
     ];
 
     /** POST /don-hang/{code}/thanh-toan-lai */
@@ -52,15 +50,14 @@ class VnpayController extends Controller
         $this->goToGateway($order);
     }
 
-    /** GET /thanh-toan/vnpay-demo - giao diện Cổng VNPay Sandbox nội bộ (2 bước: Thẻ -> OTP). */
+    /** GET /thanh-toan/vnpay-demo - giao diện Cổng thanh toán VNPay (2 bước: Thẻ -> OTP). */
     public function demo(): void
     {
         if (!VnPay::isDemoMode()) {
-            flash('danger', 'Chế độ VNPay Sandbox nội bộ đang tắt.');
+            flash('danger', 'Cổng thanh toán VNPay chưa được bật.');
             redirect('/don-hang');
         }
 
-        // Lần đầu từ nút Đặt hàng / Thanh toán lại: có tham số vnp_* đã ký -> khởi tạo phiên giao dịch
         if (isset($_GET['vnp_TxnRef'])) {
             if (!VnPay::verify($_GET)) {
                 flash('danger', 'Chữ ký yêu cầu thanh toán không hợp lệ.');
@@ -74,7 +71,7 @@ class VnpayController extends Controller
                 'vnpAmount' => $amount,
                 'amountVnd' => (int)($amount / 100),
                 'step'      => 1,
-                'cardNo'    => null,
+                'card'      => null,
                 'otpTries'  => 0,
                 'expiresAt' => time() + 15 * 60,
             ];
@@ -92,14 +89,15 @@ class VnpayController extends Controller
         }
 
         $this->render('checkout/vnpay_demo', [
-            'title'     => 'Cổng thanh toán VNPay Sandbox',
-            'demo'      => $demo,
-            'card'      => $demo['cardNo'] ? (self::SANDBOX_CARDS[$demo['cardNo']] ?? null) : null,
-            'testCards' => self::SANDBOX_CARDS,
+            'title'       => 'Cổng thanh toán VNPay',
+            'demo'        => $demo,
+            'card'        => $demo['card'] ?? null,
+            'banks'       => self::SANDBOX_BANKS,
+            'sampleCards' => self::SAMPLE_CARDS,
         ]);
     }
 
-    /** POST /thanh-toan/vnpay-demo - xử lý Bước 1 (xác thực thẻ) & Bước 2 (xác thực OTP -> chốt đơn tự động). */
+    /** POST /thanh-toan/vnpay-demo - xử lý Bước 1 (kiểm tra thẻ) & Bước 2 (xác thực OTP -> chốt đơn tự động). */
     public function demoSubmit(): void
     {
         csrf_verify();
@@ -111,23 +109,20 @@ class VnpayController extends Controller
 
         $action = (string)($_POST['action'] ?? '');
 
-        // Hủy giao dịch (mã 24)
         if ($action === 'cancel') {
             unset($_SESSION['vnpay_demo']);
-            $returnUrl = VnPay::buildDemoReturnUrl($demo['txnRef'], $demo['vnpAmount'], '24', 'NCB');
-            header('Location: ' . $returnUrl);
+            header('Location: ' . VnPay::buildDemoReturnUrl($demo['txnRef'], $demo['vnpAmount'], '24', 'NCB'));
             exit;
         }
 
-        // Quay lại bước 1 sửa thông tin thẻ
         if ($action === 'back') {
             $_SESSION['vnpay_demo']['step'] = 1;
-            $_SESSION['vnpay_demo']['cardNo'] = null;
+            $_SESSION['vnpay_demo']['card'] = null;
             $_SESSION['vnpay_demo']['otpTries'] = 0;
             redirect('/thanh-toan/vnpay-demo');
         }
 
-        // Bước 1: Kiểm tra thông tin thẻ / tài khoản test
+        // Bước 1: Chấp nhận mọi số thẻ hợp lệ (12–19 chữ số) thuộc danh sách ngân hàng VN
         if ($action === 'verify_card') {
             $bank   = strtoupper(trim((string)($_POST['bank_code'] ?? '')));
             $cardNo = preg_replace('/\D+/', '', (string)($_POST['card_no'] ?? ''));
@@ -136,23 +131,38 @@ class VnpayController extends Controller
 
             $_SESSION['old'] = ['bank_code' => $bank, 'card_no' => $cardNo, 'card_holder' => $holder, 'card_issued' => $issued];
 
-            $matched = self::SANDBOX_CARDS[$cardNo] ?? null;
-            if (!$matched || $matched['bank'] !== $bank || $matched['holder'] !== $holder || $matched['issued'] !== $issued) {
-                flash('danger', 'Thông tin thẻ không khớp tài khoản test Sandbox. Vui lòng kiểm tra lại hoặc bấm "Điền nhanh" ở bảng thẻ test bên dưới.');
+            $errors = [];
+            if (!isset(self::SANDBOX_BANKS[$bank]))                 $errors[] = 'Vui lòng chọn ngân hàng hợp lệ.';
+            if (!preg_match('/^\d{12,19}$/', $cardNo))              $errors[] = 'Số thẻ / số tài khoản phải gồm từ 12 đến 19 chữ số.';
+            if (!preg_match('/^[A-Z ]{2,60}$/', $holder))           $errors[] = 'Tên chủ thẻ phải viết không dấu (2–60 ký tự chữ cái).';
+            if (!preg_match('/^(0[1-9]|1[0-2])\/\d{2}$/', $issued)) $errors[] = 'Ngày phát hành phải theo định dạng MM/YY (VD: 07/15).';
+
+            if ($errors) {
+                foreach ($errors as $er) flash('danger', $er);
                 redirect('/thanh-toan/vnpay-demo');
             }
 
+            // Quy tắc kết quả: đuôi 99 => không đủ số dư (51), đuôi 88 => thẻ bị khóa (12), còn lại => thành công (00)
+            $tail = substr($cardNo, -2);
+            $result = $tail === '99' ? '51' : ($tail === '88' ? '12' : '00');
+
             unset($_SESSION['old']);
             $_SESSION['vnpay_demo']['step']     = 2;
-            $_SESSION['vnpay_demo']['cardNo']   = $cardNo;
             $_SESSION['vnpay_demo']['otpTries'] = 0;
+            $_SESSION['vnpay_demo']['card']     = [
+                'no'     => $cardNo,
+                'bank'   => $bank,
+                'holder' => $holder,
+                'issued' => $issued,
+                'otp'    => self::SANDBOX_OTP,
+                'result' => $result,
+            ];
             redirect('/thanh-toan/vnpay-demo');
         }
 
         // Bước 2: Kiểm tra OTP 6 số -> chạy IPN nội bộ + ký HMAC-SHA512 chuyển về Return URL
         if ($action === 'verify_otp') {
-            $cardNo = $demo['cardNo'] ?? '';
-            $card   = self::SANDBOX_CARDS[$cardNo] ?? null;
+            $card = $demo['card'] ?? null;
             if (!$card) {
                 $_SESSION['vnpay_demo']['step'] = 1;
                 redirect('/thanh-toan/vnpay-demo');
@@ -164,15 +174,13 @@ class VnpayController extends Controller
                 $left = 3 - $_SESSION['vnpay_demo']['otpTries'];
                 if ($left <= 0) {
                     unset($_SESSION['vnpay_demo']);
-                    $returnUrl = VnPay::buildDemoReturnUrl($demo['txnRef'], $demo['vnpAmount'], '07', $card['bank']);
-                    header('Location: ' . $returnUrl);
+                    header('Location: ' . VnPay::buildDemoReturnUrl($demo['txnRef'], $demo['vnpAmount'], '07', $card['bank']));
                     exit;
                 }
-                flash('danger', "Mã OTP không chính xác (còn $left lần thử). Mã OTP ảo cho tài khoản test là: {$card['otp']}");
+                flash('danger', "Mã OTP không chính xác (còn $left lần thử). Mã OTP xác thực: {$card['otp']}");
                 redirect('/thanh-toan/vnpay-demo');
             }
 
-            // OTP đúng -> tạo gói kết quả có chữ ký HMAC-SHA512, chốt qua luồng IPN trước rồi trả khách về Return URL
             $returnUrl = VnPay::buildDemoReturnUrl($demo['txnRef'], $demo['vnpAmount'], $card['result'], $card['bank']);
             parse_str((string)parse_url($returnUrl, PHP_URL_QUERY), $params);
             if (VnPay::verify($params)) {
@@ -203,6 +211,7 @@ class VnpayController extends Controller
         elseif ($ok)                        flash('success', '🎉 Thanh toán VNPay thành công! Đơn hàng đã được tự động xác nhận thanh toán.');
         elseif ($rc === '24')               flash('warning', 'Bạn đã hủy giao dịch. Có thể thanh toán lại hoặc đổi phương thức thanh toán bên dưới.');
         elseif ($rc === '51')               flash('danger', 'Thanh toán thất bại: Tài khoản không đủ số dư (mã lỗi 51). Bạn có thể thử lại bằng thẻ khác.');
+        elseif ($rc === '12')               flash('danger', 'Thanh toán thất bại: Thẻ/tài khoản đang bị khóa (mã lỗi 12).');
         elseif ($rc === '07')               flash('danger', 'Thanh toán thất bại: Nhập sai mã OTP quá 3 lần (mã lỗi 07).');
         else                                flash('danger', 'Thanh toán không thành công (mã ' . e($rc) . '). Bạn có thể thử lại hoặc đổi phương thức.');
         redirect('/don-hang/' . $code);

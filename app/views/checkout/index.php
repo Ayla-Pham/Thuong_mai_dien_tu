@@ -57,8 +57,7 @@
                 <label class="form-check-label" for="pm2">Chuyển khoản ngân hàng <span class="badge text-bg-success">VietQR tự động</span></label></div>
             <?php if (VnPay::enabled()): ?>
             <div class="form-check"><input class="form-check-input" type="radio" name="payment_method" id="pm3" value="vnpay">
-                <label class="form-check-label" for="pm3">Thanh toán online qua VNPay (thẻ ATM / QR / thẻ quốc tế)
-                    <span class="badge text-bg-info"><?= VnPay::isDemoMode() ? 'Demo nội bộ' : 'Sandbox' ?></span></label></div>
+                <label class="form-check-label" for="pm3">Thanh toán online qua VNPay (thẻ ATM / QR / thẻ quốc tế)</label></div>
             <?php endif; ?>
         </div>
     </div>

@@ -24,7 +24,7 @@ class PaymentTransaction extends Model
 
     public const PROVIDERS = [
         'vnpay'         => 'VNPay',
-        'vnpay_demo'    => 'VNPay Demo',
+        'vnpay_demo'    => 'VNPay',
         'bank_transfer' => 'Chuyển khoản VietQR',
         'cod'           => 'COD',
     ];
