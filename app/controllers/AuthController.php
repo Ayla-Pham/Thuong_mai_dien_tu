@@ -94,11 +94,18 @@ class AuthController extends Controller
         if (auth_user()) redirect('/');
         $this->render('auth/forgot', [
             'title'       => 'Quên mật khẩu',
-            'description' => 'Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu.',
+            'description' => 'Nhập email đã đăng ký để nhận mật khẩu mới qua email.',
         ]);
     }
 
-    /** POST /quen-mat-khau - tạo token 15 phút & gửi email (trả thông báo chung để chống dò email). */
+    /**
+     * POST /quen-mat-khau - Quên mật khẩu:
+     *  1. Bắt buộc nhập email hợp lệ và email đó phải có tài khoản KHÁCH HÀNG đang hoạt động (báo rõ nếu chưa có).
+     *  2. Tạo mật khẩu ngẫu nhiên mới, gửi vào email đó.
+     *  3. CHỈ khi email gửi không lỗi mới cập nhật mật khẩu (bcrypt) của tài khoản => không bao giờ để khách
+     *     bị khóa ngoài vì mật khẩu đã đổi mà thư không tới.
+     * Chống lạm dụng: mỗi email chỉ được yêu cầu lại sau 60 giây (tránh bị người khác bấm liên tục làm đổi mật khẩu).
+     */
     public function sendReset(): void
     {
         csrf_verify();
@@ -109,62 +116,55 @@ class AuthController extends Controller
             redirect('/quen-mat-khau');
         }
 
-        $user = (new User())->findByEmail($email);
-        // Chỉ gửi cho tài khoản KHÁCH HÀNG đang hoạt động; không tiết lộ email có tồn tại hay không
-        if ($user && $user['role'] === 'customer' && (int)$user['is_active'] === 1) {
-            [$token, $err] = (new PasswordReset())->issue((int)$user['id']);
-            if ($token) {
-                Mailer::sendPasswordReset($user['email'], $user['full_name'], $token);
-            }
+        $users = new User();
+        $user  = $users->findByEmail($email);
+        // Tài khoản nhân viên/admin do quản trị viên cấp lại mật khẩu, không cho tự đặt lại ở đây
+        if (!$user || $user['role'] !== 'customer') {
+            flash('danger', 'Email này chưa có tài khoản khách hàng trong hệ thống. Bạn có thể đăng ký tài khoản mới.');
+            redirect('/quen-mat-khau');
         }
+        if ((int)$user['is_active'] !== 1) {
+            flash('danger', 'Tài khoản này đang bị khóa, vui lòng liên hệ cửa hàng.');
+            redirect('/quen-mat-khau');
+        }
+
+        $wait = Mailer::secondsSinceLast($email, 'password_reset');
+        if ($wait !== null && $wait < self::RESET_COOLDOWN) {
+            flash('warning', 'Bạn vừa yêu cầu gần đây. Vui lòng đợi ' . (self::RESET_COOLDOWN - $wait) . ' giây rồi thử lại, hoặc kiểm tra hộp thư/Spam.');
+            redirect('/quen-mat-khau');
+        }
+
+        $newPass = $this->randomPassword();
+        if (Mailer::sendNewPassword($email, $user['full_name'], $newPass) === 'failed') {
+            flash('danger', 'Hiện chưa gửi được email. Mật khẩu của bạn chưa bị thay đổi, vui lòng thử lại sau.');
+            redirect('/quen-mat-khau');
+        }
+        $users->updatePassword((int)$user['id'], $newPass);   // mật khẩu được hash bcrypt trong model
 
         unset($_SESSION['old']);
-        flash('success', 'Nếu email khách hàng tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu (hiệu lực ' . PasswordReset::EXPIRE_MINUTES . ' phút). Vui lòng kiểm tra hộp thư đến hoặc thư mục Spam.');
+        flash('success', 'Chúng tôi đã gửi mật khẩu mới tới ' . $email . '. Hãy đăng nhập bằng mật khẩu đó (nhớ kiểm tra thư mục Spam) rồi đổi lại mật khẩu trong Tài khoản của tôi.');
         redirect('/dang-nhap');
     }
 
-    /** GET /dat-lai-mat-khau?token=... */
-    public function showReset(): void
+    /** Thời gian chờ giữa hai lần yêu cầu quên mật khẩu của cùng một email (giây). */
+    private const RESET_COOLDOWN = 60;
+
+    /**
+     * Sinh mật khẩu ngẫu nhiên 10 ký tự có chữ hoa, chữ thường và số.
+     * Dùng random_int (CSPRNG) và bỏ các ký tự dễ nhầm như 0/O, 1/l/I để khách gõ lại không sai.
+     */
+    private function randomPassword(int $len = 10): string
     {
-        if (auth_user()) redirect('/');
-        $token = trim((string)($_GET['token'] ?? ''));
-        $record = (new PasswordReset())->findValid($token);
-        if (!$record) {
-            flash('danger', 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.');
-            redirect('/quen-mat-khau');
+        $sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789'];
+        $all  = implode('', $sets);
+        $chars = [];
+        foreach ($sets as $set) $chars[] = $set[random_int(0, strlen($set) - 1)];   // đảm bảo đủ 3 loại ký tự
+        while (count($chars) < $len) $chars[] = $all[random_int(0, strlen($all) - 1)];
+        for ($i = count($chars) - 1; $i > 0; $i--) {                                 // xáo trộn vị trí
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
         }
-        $this->render('auth/reset', [
-            'title'       => 'Đặt lại mật khẩu mới',
-            'description' => 'Tạo mật khẩu mới cho tài khoản BookStore.',
-            'token'       => $token,
-            'email'       => $record['email'],
-        ]);
-    }
-
-    /** POST /dat-lai-mat-khau - cập nhật mật khẩu mới và vô hiệu hóa token. */
-    public function doReset(): void
-    {
-        csrf_verify();
-        $token = trim((string)($_POST['token'] ?? ''));
-        $pass  = (string)($_POST['password'] ?? '');
-        $pass2 = (string)($_POST['password_confirm'] ?? '');
-
-        if (strlen($pass) < 6) {
-            flash('danger', 'Mật khẩu mới tối thiểu 6 ký tự.');
-            redirect('/dat-lai-mat-khau?token=' . urlencode($token));
-        }
-        if ($pass !== $pass2) {
-            flash('danger', 'Mật khẩu xác nhận không khớp.');
-            redirect('/dat-lai-mat-khau?token=' . urlencode($token));
-        }
-
-        if (!(new PasswordReset())->consumeAndUpdatePassword($token, $pass)) {
-            flash('danger', 'Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được sử dụng.');
-            redirect('/quen-mat-khau');
-        }
-
-        flash('success', 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.');
-        redirect('/dang-nhap');
+        return implode('', $chars);
     }
 
     /** Lưu thông tin tối thiểu vào session; đổi session id để chống session fixation. */

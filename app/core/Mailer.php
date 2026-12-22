@@ -28,8 +28,13 @@ class Mailer
         return !empty($m['smtp_host']) && !empty($m['smtp_user']) && !empty($m['smtp_pass']);
     }
 
-    /** Gửi email HTML và lưu vào bảng email_logs. @return string 'sent' | 'mock' | 'failed' */
-    public static function send(string $toEmail, string $subject, string $bodyHtml, string $type = 'other'): string
+    /**
+     * Gửi email HTML và lưu vào bảng email_logs. @return string 'sent' | 'mock' | 'failed'
+     * $logBody: nội dung đã che thông tin nhạy cảm (vd. mật khẩu) để lưu vào nhật ký thay cho $bodyHtml.
+     *           Chỉ áp dụng khi mail đã gửi thật/gửi lỗi; ở chế độ mô phỏng (mock) vẫn lưu nguyên bản
+     *           vì hộp thư mô phỏng chính là nơi duy nhất để đọc email.
+     */
+    public static function send(string $toEmail, string $subject, string $bodyHtml, string $type = 'other', ?string $logBody = null): string
     {
         $status = 'mock';
         $error  = null;
@@ -47,7 +52,7 @@ class Mailer
         try {
             $db = Database::getConnection();
             $db->prepare("INSERT INTO email_logs (to_email, subject, body_html, type, status, error_message) VALUES (?,?,?,?,?,?)")
-               ->execute([$toEmail, mb_substr($subject, 0, 255), $bodyHtml, $type, $status, $error]);
+               ->execute([$toEmail, mb_substr($subject, 0, 255), ($logBody !== null && $status !== 'mock') ? $logBody : $bodyHtml, $type, $status, $error]);
         } catch (Throwable $e) {
             // Không làm gián đoạn luồng chính nếu bảng email_logs chưa tồn tại
         }
@@ -123,26 +128,33 @@ class Mailer
         return self::send($order['email'], $subject, $body, $type);
     }
 
-    /** Email khôi phục mật khẩu cho khách hàng (link hiệu lực 15 phút, dùng 1 lần). */
-    public static function sendPasswordReset(string $toEmail, string $fullName, string $plainToken): string
+    /** Số giây kể từ lần gần nhất gửi email loại $type tới $toEmail (null nếu chưa từng gửi). Dùng để chống spam. */
+    public static function secondsSinceLast(string $toEmail, string $type): ?int
     {
-        $resetUrl = self::absoluteUrl('/dat-lai-mat-khau?token=' . urlencode($plainToken));
-        $subject  = '[BookStore] Yêu cầu đặt lại mật khẩu';
-        $body = self::wrapLayout('Đặt lại mật khẩu tài khoản BookStore', "
-            <p>Xin chào <strong>" . e($fullName) . "</strong>,</p>
-            <p>Chúng tôi vừa nhận được yêu cầu đặt lại mật khẩu cho tài khoản <strong>" . e($toEmail) . "</strong>.</p>
-            <p>Nhấn vào nút bên dưới để tạo mật khẩu mới (liên kết có hiệu lực trong <strong>15 phút</strong> và chỉ dùng được <strong>1 lần</strong>):</p>
-            <p style='margin:22px 0'>
-                <a href='" . e($resetUrl) . "' style='display:inline-block;background:#315c4c;color:#fff;padding:11px 22px;border-radius:6px;text-decoration:none;font-weight:bold'>
-                    Đặt lại mật khẩu
-                </a>
-            </p>
-            <p style='font-size:12px;color:#666'>Nếu nút không hoạt động, hãy copy đường dẫn sau vào trình duyệt:<br>
-                <a href='" . e($resetUrl) . "'>" . e($resetUrl) . "</a>
-            </p>
-            <p style='font-size:12px;color:#888'>Nếu bạn không thực hiện yêu cầu này, hãy bỏ qua email này — mật khẩu của bạn vẫn an toàn.</p>
-        ");
-        return self::send($toEmail, $subject, $body, 'password_reset');
+        $st = Database::getConnection()->prepare(
+            "SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) FROM email_logs WHERE to_email = ? AND type = ? ORDER BY id DESC LIMIT 1");
+        $st->execute([$toEmail, $type]);
+        $v = $st->fetchColumn();
+        return $v === false ? null : (int)$v;
+    }
+
+    /** Gửi mật khẩu MỚI cho khách quên mật khẩu. Bản lưu trong nhật ký email được che mật khẩu bằng dấu *. */
+    public static function sendNewPassword(string $toEmail, string $fullName, string $plainPassword): string
+    {
+        $loginUrl = self::absoluteUrl('/dang-nhap');
+        $subject  = '[BookStore] Mật khẩu mới của bạn';
+        $build = function (string $shown) use ($fullName, $toEmail, $loginUrl): string {
+            return self::wrapLayout('Mật khẩu mới cho tài khoản BookStore', "
+                <p>Xin chào <strong>" . e($fullName) . "</strong>,</p>
+                <p>Bạn vừa yêu cầu lấy lại mật khẩu cho tài khoản <strong>" . e($toEmail) . "</strong>. Mật khẩu của tài khoản đã được đổi thành:</p>
+                <p style='margin:18px 0;font-size:20px;letter-spacing:2px;font-family:Consolas,monospace;background:#f3f6f4;border:1px dashed #315c4c;padding:12px 18px;display:inline-block'>
+                    <strong>" . e($shown) . "</strong>
+                </p>
+                <p>Bạn hãy <a href='" . e($loginUrl) . "'>đăng nhập</a> bằng mật khẩu này, sau đó vào <em>Tài khoản của tôi</em> để đổi sang mật khẩu do bạn tự chọn.</p>
+                <p style='font-size:12px;color:#888'>Nếu bạn không thực hiện yêu cầu này, hãy đăng nhập và đổi mật khẩu ngay để bảo vệ tài khoản.</p>
+            ");
+        };
+        return self::send($toEmail, $subject, $build($plainPassword), 'password_reset', $build(str_repeat('*', strlen($plainPassword))));
     }
 
     private static function wrapLayout(string $heading, string $innerHtml): string
@@ -178,8 +190,12 @@ class Mailer
         $pass = (string)$m['smtp_pass'];
         $fromName = (string)($m['from_name'] ?? 'BookStore');
 
-        $target = ($port === 465 ? 'ssl://' : 'tcp://') . $host . ':' . $port;
-        $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true]]);
+        // Nhiều mạng không đi được IPv6 nhưng PHP (Windows) lại thử địa chỉ IPv6 của smtp.gmail.com trước
+        // => treo 10 giây rồi lỗi 10060. Nên ta tự phân giải ra IPv4 và kết nối thẳng vào IP đó;
+        // peer_name giữ nguyên tên miền để vẫn kiểm tra chứng chỉ TLS đúng máy chủ Gmail.
+        $ip = gethostbyname($host);                       // trả về chính $host nếu không phân giải được
+        $target = ($port === 465 ? 'ssl://' : 'tcp://') . $ip . ':' . $port;
+        $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host]]);
         $sock = @stream_socket_client($target, $errno, $errstr, 10, STREAM_CLIENT_CONNECT, $ctx);
         if (!$sock) throw new RuntimeException("Không kết nối được SMTP ($errno): $errstr");
         stream_set_timeout($sock, 10);
