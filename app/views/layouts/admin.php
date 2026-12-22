@@ -21,6 +21,7 @@ $me = auth_user();
 if ($me['role'] === 'admin') {
     $nav['/admin/nhan-vien'] = '🧑‍💼 Nhân viên';
     $nav['/admin/nhat-ky']   = '📋 Nhật ký';
+    $nav['/admin/email']     = '📧 Email';
 }
 // Mục tin nhắn kèm huy hiệu số tin khách chưa được đọc
 $unreadChat = (new Chat())->adminUnreadTotal();

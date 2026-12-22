@@ -88,6 +88,85 @@ class AuthController extends Controller
         redirect('/');
     }
 
+    /** GET /quen-mat-khau - form nhập email để nhận link khôi phục mật khẩu (chỉ khách hàng). */
+    public function showForgot(): void
+    {
+        if (auth_user()) redirect('/');
+        $this->render('auth/forgot', [
+            'title'       => 'Quên mật khẩu',
+            'description' => 'Nhập email đã đăng ký để nhận hướng dẫn đặt lại mật khẩu.',
+        ]);
+    }
+
+    /** POST /quen-mat-khau - tạo token 15 phút & gửi email (trả thông báo chung để chống dò email). */
+    public function sendReset(): void
+    {
+        csrf_verify();
+        $email = strtolower(trim((string)($_POST['email'] ?? '')));
+        $_SESSION['old'] = ['email' => $email];
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            flash('danger', 'Vui lòng nhập địa chỉ email hợp lệ.');
+            redirect('/quen-mat-khau');
+        }
+
+        $user = (new User())->findByEmail($email);
+        // Chỉ gửi cho tài khoản KHÁCH HÀNG đang hoạt động; không tiết lộ email có tồn tại hay không
+        if ($user && $user['role'] === 'customer' && (int)$user['is_active'] === 1) {
+            [$token, $err] = (new PasswordReset())->issue((int)$user['id']);
+            if ($token) {
+                Mailer::sendPasswordReset($user['email'], $user['full_name'], $token);
+            }
+        }
+
+        unset($_SESSION['old']);
+        flash('success', 'Nếu email khách hàng tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu (hiệu lực ' . PasswordReset::EXPIRE_MINUTES . ' phút). Vui lòng kiểm tra hộp thư đến hoặc thư mục Spam.');
+        redirect('/dang-nhap');
+    }
+
+    /** GET /dat-lai-mat-khau?token=... */
+    public function showReset(): void
+    {
+        if (auth_user()) redirect('/');
+        $token = trim((string)($_GET['token'] ?? ''));
+        $record = (new PasswordReset())->findValid($token);
+        if (!$record) {
+            flash('danger', 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn.');
+            redirect('/quen-mat-khau');
+        }
+        $this->render('auth/reset', [
+            'title'       => 'Đặt lại mật khẩu mới',
+            'description' => 'Tạo mật khẩu mới cho tài khoản BookStore.',
+            'token'       => $token,
+            'email'       => $record['email'],
+        ]);
+    }
+
+    /** POST /dat-lai-mat-khau - cập nhật mật khẩu mới và vô hiệu hóa token. */
+    public function doReset(): void
+    {
+        csrf_verify();
+        $token = trim((string)($_POST['token'] ?? ''));
+        $pass  = (string)($_POST['password'] ?? '');
+        $pass2 = (string)($_POST['password_confirm'] ?? '');
+
+        if (strlen($pass) < 6) {
+            flash('danger', 'Mật khẩu mới tối thiểu 6 ký tự.');
+            redirect('/dat-lai-mat-khau?token=' . urlencode($token));
+        }
+        if ($pass !== $pass2) {
+            flash('danger', 'Mật khẩu xác nhận không khớp.');
+            redirect('/dat-lai-mat-khau?token=' . urlencode($token));
+        }
+
+        if (!(new PasswordReset())->consumeAndUpdatePassword($token, $pass)) {
+            flash('danger', 'Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được sử dụng.');
+            redirect('/quen-mat-khau');
+        }
+
+        flash('success', 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.');
+        redirect('/dang-nhap');
+    }
+
     /** Lưu thông tin tối thiểu vào session; đổi session id để chống session fixation. */
     private function loginAs(array $u): void
     {

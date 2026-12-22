@@ -23,4 +23,17 @@ return [
         'hash_secret' => '',
         'pay_url'     => 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
     ],
+    /**
+     * Cấu hình gửi Email (SMTP Gmail - 0đ).
+     * Để trống smtp_user / smtp_pass => chạy chế độ Hộp thư mô phỏng (lưu vào bảng email_logs, xem tại /admin/email).
+     * Để gửi ra Gmail thật mà KHÔNG lộ mật khẩu lên GitHub: tạo file config/config.local.php (đã có trong .gitignore)
+     * và chỉ cần trả về ['mail' => ['smtp_user' => 'shop@gmail.com', 'smtp_pass' => 'xxxx xxxx xxxx xxxx']].
+     */
+    'mail' => [
+        'smtp_host' => 'smtp.gmail.com',
+        'smtp_port' => 587,          // 587 (STARTTLS) hoặc 465 (SSL)
+        'smtp_user' => '',
+        'smtp_pass' => '',           // Gmail App Password (16 ký tự)
+        'from_name' => 'BookStore - Sách & Văn phòng phẩm',
+    ],
 ];
