@@ -68,6 +68,9 @@ class AuthController extends Controller
 
         unset($_SESSION['old']);
         $this->loginAs($user);
+        if (is_backoffice($user)) {
+            ActivityLog::record('auth', 'login', (int)$user['id'], $user['email'], 'Đăng nhập vào trang quản trị', [], $user);
+        }
         flash('success', 'Đăng nhập thành công.');
         redirect(is_backoffice($user) ? '/admin' : '/');   // admin + nhân viên vào thẳng trang quản trị
     }
@@ -76,6 +79,9 @@ class AuthController extends Controller
     public function logout(): void
     {
         csrf_verify();
+        if (($u = auth_user()) && is_backoffice($u)) {
+            ActivityLog::record('auth', 'logout', (int)$u['id'], $u['email'], 'Đăng xuất khỏi trang quản trị', [], $u);
+        }
         $_SESSION = [];
         session_regenerate_id(true);
         flash('success', 'Bạn đã đăng xuất.');

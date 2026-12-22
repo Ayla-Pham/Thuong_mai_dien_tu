@@ -524,3 +524,26 @@ INSERT IGNORE INTO shipping_wards (name, district, area, zone, fee) VALUES
 ('Xã An Thới Đông', 'Huyện Cần Giờ', 'outer', 6, 55000),
 ('Xã Cần Giờ', 'Huyện Cần Giờ', 'outer', 6, 55000),
 ('Xã Thạnh An', 'Huyện Cần Giờ', 'outer', 6, 55000);
+
+
+-- ---------------------------------------------------------------------
+-- 16. NHẬT KÝ THAO TÁC NHÂN VIÊN / QUẢN TRỊ VIÊN (activity_logs)
+-- ---------------------------------------------------------------------
+CREATE TABLE activity_logs (
+    id           BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id      INT UNSIGNED NULL,
+    actor_name   VARCHAR(100) NOT NULL,
+    actor_role   ENUM('admin','staff') NOT NULL,
+    module       VARCHAR(30)  NOT NULL,
+    action       VARCHAR(40)  NOT NULL,
+    target_id    INT UNSIGNED NULL,
+    target_label VARCHAR(150) NULL,
+    summary      VARCHAR(255) NOT NULL,
+    changes      JSON         NULL,
+    ip_address   VARCHAR(45)  NULL,
+    created_at   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_al_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    INDEX idx_al_created (created_at),
+    INDEX idx_al_user (user_id, created_at),
+    INDEX idx_al_module (module, target_id)
+) ENGINE=InnoDB;

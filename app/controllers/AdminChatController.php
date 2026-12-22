@@ -57,6 +57,7 @@ class AdminChatController extends AdminController
             redirect('/admin/tin-nhan/tu-dong');
         }
         (new Chat())->saveAutoReply($enabled, $text);
+        ActivityLog::record('setting', 'update', null, 'Tin nhắn tự động', ($enabled ? 'Bật & cập nhật' : 'Tắt') . ' tin nhắn trả lời tự động');
         flash('success', 'Đã lưu tin nhắn tự động.');
         redirect('/admin/tin-nhan/tu-dong');
     }

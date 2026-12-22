@@ -27,15 +27,38 @@ class AdminOrderController extends AdminController
     public function updateStatus(string $id): void
     {
         csrf_verify();
-        $err = (new Order())->adminSetStatus((int)$id, $_POST['status'] ?? '');
-        if ($err) flash('danger', $err); else flash('success', 'Đã cập nhật trạng thái đơn hàng.');
+        $ord = new Order();
+        $before = $ord->findById((int)$id);
+        $newStatus = $_POST['status'] ?? '';
+        $err = $ord->adminSetStatus((int)$id, $newStatus);
+        if ($err) {
+            flash('danger', $err);
+        } else {
+            if ($before) {
+                ActivityLog::record(
+                    'order', 'status', (int)$id, $before['order_code'],
+                    "Đổi trạng thái đơn {$before['order_code']} từ " . status_label($before['status']) . ' → ' . status_label($newStatus),
+                    ['status' => [status_label($before['status']), status_label($newStatus)]]
+                );
+            }
+            flash('success', 'Đã cập nhật trạng thái đơn hàng.');
+        }
         redirect("/admin/don-hang/$id");
     }
 
     public function updatePayment(string $id): void
     {
         csrf_verify();
-        if ((new Order())->setPaid((int)$id)) {
+        $ord = new Order();
+        $before = $ord->findById((int)$id);
+        if ($ord->setPaid((int)$id)) {
+            if ($before) {
+                ActivityLog::record(
+                    'order', 'paid', (int)$id, $before['order_code'],
+                    "Xác nhận đã thu tiền đơn {$before['order_code']} (" . money($before['total']) . ")",
+                    ['payment_status' => ['Chưa thu tiền', 'Đã thu tiền']]
+                );
+            }
             flash('success', 'Đã xác nhận thu tiền cho đơn hàng.');
         } else {
             flash('info', 'Đơn hàng này đã được đánh dấu thu tiền trước đó hoặc đã hủy.');

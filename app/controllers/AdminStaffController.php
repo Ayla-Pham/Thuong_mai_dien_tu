@@ -63,6 +63,7 @@ class AdminStaffController extends AdminController
         }
 
         unset($_SESSION['old']);
+        ActivityLog::record('staff', 'create', null, $email, "Tạo tài khoản nhân viên «{$name}» ({$email})");
         flash('success', "Đã tạo tài khoản nhân viên «{$name}». Hãy gửi email đăng nhập và mật khẩu cho nhân viên.");
         redirect('/admin/nhan-vien');
     }
@@ -87,6 +88,8 @@ class AdminStaffController extends AdminController
             redirect('/admin/nhan-vien/' . $staff['id'] . '/sua');
         }
         (new User())->updateStaff((int)$staff['id'], $name, $phone ?: null);
+        $diff = ActivityLog::diff($staff, ['full_name' => $name, 'phone' => $phone ?: null], ['full_name', 'phone']);
+        ActivityLog::record('staff', 'update', (int)$staff['id'], $staff['email'], "Cập nhật thông tin nhân viên «{$name}»", $diff);
         flash('success', 'Đã cập nhật thông tin nhân viên.');
         redirect('/admin/nhan-vien');
     }
@@ -103,6 +106,7 @@ class AdminStaffController extends AdminController
             redirect('/admin/nhan-vien/' . $staff['id'] . '/sua');
         }
         (new User())->updatePassword((int)$staff['id'], $pass);
+        ActivityLog::record('staff', 'reset_password', (int)$staff['id'], $staff['email'], "Đặt lại mật khẩu cho nhân viên «{$staff['full_name']}»");
         flash('success', 'Đã đặt lại mật khẩu cho nhân viên «' . $staff['full_name'] . '».');
         redirect('/admin/nhan-vien');
     }
@@ -112,7 +116,13 @@ class AdminStaffController extends AdminController
     {
         csrf_verify();
         $staff = $this->findOrBack((int)$id);
-        (new User())->setActive((int)$staff['id'], ($_POST['active'] ?? '') === '1', 'staff');
+        $active = ($_POST['active'] ?? '') === '1';
+        (new User())->setActive((int)$staff['id'], $active, 'staff');
+        ActivityLog::record(
+            'staff', 'lock', (int)$staff['id'], $staff['email'],
+            ($active ? 'Mở khóa tài khoản nhân viên ' : 'Khóa tài khoản nhân viên ') . "«{$staff['full_name']}»",
+            ['is_active' => [$active ? 'Khóa' : 'Hoạt động', $active ? 'Hoạt động' : 'Khóa']]
+        );
         flash('success', 'Đã cập nhật trạng thái tài khoản nhân viên.');
         redirect('/admin/nhan-vien');
     }

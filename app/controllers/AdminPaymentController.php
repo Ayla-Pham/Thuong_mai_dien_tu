@@ -29,13 +29,17 @@ class AdminPaymentController extends AdminController
             redirect('/admin/thanh-toan');
         }
 
-        (new PaymentTransaction())->saveSettings([
+        $before = PaymentTransaction::settings();
+        $newData = [
             'bank_code'          => $bankCode,
             'bank_name'          => PaymentTransaction::BANKS[$bankCode],
             'bank_account_no'    => $accNo,
             'bank_account_name'  => $accName,
             'vnpay_demo_enabled' => $demoOn,
-        ]);
+        ];
+        (new PaymentTransaction())->saveSettings($newData);
+        $diff = ActivityLog::diff($before, $newData, ['bank_code', 'bank_account_no', 'bank_account_name', 'vnpay_demo_enabled']);
+        ActivityLog::record('setting', 'update', null, 'Cấu hình thanh toán', 'Cập nhật cấu hình thanh toán (VietQR / VNPay)', $diff);
         flash('success', 'Đã lưu cấu hình thanh toán.');
         redirect('/admin/thanh-toan');
     }
