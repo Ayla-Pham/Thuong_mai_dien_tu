@@ -40,6 +40,16 @@ class AdminOrderController extends AdminController
                     "Đổi trạng thái đơn {$before['order_code']} từ " . status_label($before['status']) . ' → ' . status_label($newStatus),
                     ['status' => [status_label($before['status']), status_label($newStatus)]]
                 );
+                // Gửi email thông báo cho khách khi Admin xác nhận đơn hoặc hoàn thành đơn
+                if (in_array($newStatus, ['confirmed', 'completed'], true)) {
+                    $earned = 0;
+                    if ($newStatus === 'completed') {
+                        $st = Database::getConnection()->prepare("SELECT points FROM point_transactions WHERE user_id = ? AND reason = 'order' AND ref_id = ?");
+                        $st->execute([$before['user_id'], $before['id']]);
+                        $earned = (int)$st->fetchColumn();
+                    }
+                    Mailer::sendOrderStatus($before, $newStatus, $earned);
+                }
             }
             flash('success', 'Đã cập nhật trạng thái đơn hàng.');
         }

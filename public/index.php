@@ -13,6 +13,10 @@ define('APP_PATH', ROOT_PATH . '/app');
 define('BASE_URL', rtrim(str_replace('\\', '/', dirname(dirname($_SERVER['SCRIPT_NAME']))), '/'));
 
 $config = require ROOT_PATH . '/config/config.php';
+if (is_file(ROOT_PATH . '/config/config.local.php')) {
+    $local = require ROOT_PATH . '/config/config.local.php';
+    if (is_array($local)) $config = array_replace_recursive($config, $local);
+}
 
 /** Tự động nạp class theo tên: Router, Database, HomeController... */
 spl_autoload_register(function (string $class) {
