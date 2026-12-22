@@ -82,7 +82,14 @@ class AdminProductController extends AdminController
             redirect($back);
         }
 
+        $before = $id ? $m->find($id) : null;
         $newId = $m->save($id, $d, $_POST['authors'] ?? '', $_POST['tags'] ?? '');
+        $diff = $before ? ActivityLog::diff($before, $d, ['name', 'category_id', 'price', 'sale_price', 'stock', 'is_active']) : [];
+        ActivityLog::record(
+            'product', $id ? 'update' : 'create', (int)$newId, $d['name'],
+            ($id ? 'Cập nhật sản phẩm ' : 'Thêm sản phẩm mới ') . '«' . $d['name'] . '»',
+            $diff
+        );
         unset($_SESSION['old']);
         flash('success', $id ? 'Đã cập nhật sản phẩm.' : 'Đã thêm sản phẩm mới.');
         redirect('/admin/san-pham');
@@ -91,7 +98,12 @@ class AdminProductController extends AdminController
     public function delete(string $id): void
     {
         csrf_verify();
-        $removed = (new ProductManager())->delete((int)$id);
+        $m = new ProductManager();
+        $before = $m->find((int)$id);
+        $removed = $m->delete((int)$id);
+        if ($before) {
+            ActivityLog::record('product', 'delete', (int)$id, $before['name'], ($removed ? 'Xóa sản phẩm ' : 'Ẩn sản phẩm ') . '«' . $before['name'] . '»');
+        }
         flash('success', $removed ? 'Đã xóa sản phẩm.' : 'Sản phẩm đã có trong đơn hàng nên được ẩn khỏi cửa hàng thay vì xóa.');
         redirect('/admin/san-pham');
     }

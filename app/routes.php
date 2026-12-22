@@ -72,6 +72,8 @@ $router->post('/admin/goi-doi-diem/{id}', 'AdminRewardController@update');
 $router->post('/admin/goi-doi-diem/{id}/xoa', 'AdminRewardController@delete');
 $router->get('/admin/thanh-toan', 'AdminPaymentController@settings');
 $router->post('/admin/thanh-toan', 'AdminPaymentController@save');
+$router->get('/admin/nhat-ky', 'AdminLogController@index');
+$router->get('/admin/nhat-ky/xuat-csv', 'AdminLogController@export');
 $router->get('/admin/phi-van-chuyen', 'AdminShippingController@index');
 $router->post('/admin/phi-van-chuyen/cua-hang', 'AdminShippingController@saveStore');
 $router->post('/admin/phi-van-chuyen/bang-phi', 'AdminShippingController@saveFees');

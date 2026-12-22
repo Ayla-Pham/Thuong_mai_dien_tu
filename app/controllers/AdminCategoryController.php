@@ -41,7 +41,10 @@ class AdminCategoryController extends AdminController
         if ($parent !== null && !$cat->find($parent))       { flash('danger', 'Danh mục cha không hợp lệ.'); redirect($back); }
         if ($desc !== null && mb_strlen($desc) > 255)       { flash('danger', 'Mô tả tối đa 255 ký tự.'); redirect($back); }
 
+        $before = $id ? $cat->find($id) : null;
         $cat->save($id, $name, $parent, $desc);
+        $diff = $before ? ActivityLog::diff($before, ['name' => $name], ['name']) : [];
+        ActivityLog::record('category', $id ? 'update' : 'create', $id, $name, ($id ? 'Cập nhật danh mục ' : 'Thêm danh mục ') . "«{$name}»", $diff);
         unset($_SESSION['old']);
         flash('success', $id ? 'Đã cập nhật danh mục.' : 'Đã thêm danh mục.');
         redirect('/admin/danh-muc');
@@ -50,8 +53,12 @@ class AdminCategoryController extends AdminController
     public function delete(string $id): void
     {
         csrf_verify();
-        if ((new Category())->delete((int)$id)) flash('success', 'Đã xóa danh mục.');
-        else flash('danger', 'Không thể xóa: danh mục còn sản phẩm. Hãy chuyển sản phẩm sang danh mục khác trước.');
+        $cat = new Category();
+        $before = $cat->find((int)$id);
+        if ($cat->delete((int)$id)) {
+            if ($before) ActivityLog::record('category', 'delete', (int)$id, $before['name'], "Xóa danh mục «{$before['name']}»");
+            flash('success', 'Đã xóa danh mục.');
+        } else flash('danger', 'Không thể xóa: danh mục còn sản phẩm. Hãy chuyển sản phẩm sang danh mục khác trước.');
         redirect('/admin/danh-muc');
     }
 }

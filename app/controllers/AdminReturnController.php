@@ -22,18 +22,30 @@ class AdminReturnController extends AdminController
     public function approve(string $id): void
     {
         csrf_verify();
-        $err = (new OrderReturn())->approve((int)$id, trim((string)($_POST['admin_note'] ?? '')));
+        $m = new OrderReturn();
+        $ret = $m->findById((int)$id);
+        $note = trim((string)($_POST['admin_note'] ?? ''));
+        $err = $m->approve((int)$id, $note);
         if ($err) flash('danger', $err);
-        else      flash('success', 'Đã duyệt yêu cầu trả hàng. Chờ nhận lại hàng từ khách để xác nhận hoàn tiền.');
+        else {
+            if ($ret) ActivityLog::record('return', 'approve', (int)$id, $ret['return_code'], "Duyệt phiếu trả hàng {$ret['return_code']} (đơn {$ret['order_code']})", ['status' => ['Chờ duyệt', 'Đã duyệt']] + ($note !== '' ? ['admin_note' => [null, $note]] : []));
+            flash('success', 'Đã duyệt yêu cầu trả hàng. Chờ nhận lại hàng từ khách để xác nhận hoàn tiền.');
+        }
         redirect('/admin/tra-hang/' . (int)$id);
     }
 
     public function reject(string $id): void
     {
         csrf_verify();
-        $err = (new OrderReturn())->reject((int)$id, trim((string)($_POST['admin_note'] ?? '')));
+        $m = new OrderReturn();
+        $ret = $m->findById((int)$id);
+        $note = trim((string)($_POST['admin_note'] ?? ''));
+        $err = $m->reject((int)$id, $note);
         if ($err) flash('danger', $err);
-        else      flash('success', 'Đã từ chối yêu cầu trả hàng.');
+        else {
+            if ($ret) ActivityLog::record('return', 'reject', (int)$id, $ret['return_code'], "Từ chối phiếu trả hàng {$ret['return_code']}", ['status' => ['Chờ duyệt', 'Từ chối'], 'admin_note' => [null, $note]]);
+            flash('success', 'Đã từ chối yêu cầu trả hàng.');
+        }
         redirect('/admin/tra-hang/' . (int)$id);
     }
 
@@ -45,9 +57,20 @@ class AdminReturnController extends AdminController
         $ref     = trim((string)($_POST['refund_ref'] ?? ''));
         $note    = trim((string)($_POST['admin_note'] ?? ''));
 
-        $err = (new OrderReturn())->completeRefund((int)$id, $restock, $method, $ref !== '' ? $ref : null, $note);
+        $m = new OrderReturn();
+        $ret = $m->findById((int)$id);
+        $err = $m->completeRefund((int)$id, $restock, $method, $ref !== '' ? $ref : null, $note);
         if ($err) flash('danger', $err);
-        else      flash('success', 'Đã xác nhận hoàn tiền thành công' . ($restock ? ' và nhập lại tồn kho.' : ' (không nhập lại kho).'));
+        else {
+            if ($ret) {
+                ActivityLog::record(
+                    'return', 'refund', (int)$id, $ret['return_code'],
+                    "Xác nhận hoàn tiền " . money($ret['refund_amount']) . " cho phiếu {$ret['return_code']}" . ($restock ? ' (nhập lại kho)' : ' (không nhập kho)'),
+                    ['status' => ['Đã duyệt', 'Đã hoàn tiền'], 'restock' => ['Không', $restock ? 'Có' : 'Không'], 'refund_method' => [null, $method]] + ($ref !== '' ? ['refund_ref' => [null, $ref]] : [])
+                );
+            }
+            flash('success', 'Đã xác nhận hoàn tiền thành công' . ($restock ? ' và nhập lại tồn kho.' : ' (không nhập lại kho).'));
+        }
         redirect('/admin/tra-hang/' . (int)$id);
     }
 }

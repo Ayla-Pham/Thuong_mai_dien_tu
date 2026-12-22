@@ -36,6 +36,7 @@ class AdminShippingController extends AdminController
             flash('danger', 'Ngưỡng miễn phí ship không hợp lệ (nhập số từ 0 đến ' . money(self::MAX_FREE_FROM) . ').');
         } else {
             (new Shipping())->saveSettings($address, $free);
+            ActivityLog::record('setting', 'update', null, 'Phí giao hàng', 'Cập nhật địa chỉ cửa hàng & ngưỡng miễn phí ship (' . money($free) . ')');
             flash('success', 'Đã lưu thông tin cửa hàng.');
         }
         redirect('/admin/phi-van-chuyen');
@@ -57,6 +58,7 @@ class AdminShippingController extends AdminController
         }
         $active = is_array($_POST['active'] ?? null) ? $_POST['active'] : [];   // checkbox active[id]: chỉ cần khóa id
         (new Shipping())->saveFees($clean, $active);
+        ActivityLog::record('setting', 'update', null, 'Bảng phí ship', 'Cập nhật bảng phí giao hàng (' . count($clean) . ' phường/xã)');
         flash('success', 'Đã lưu bảng phí giao hàng.');
         redirect('/admin/phi-van-chuyen');
     }
@@ -92,6 +94,7 @@ class AdminShippingController extends AdminController
             flash('danger', 'Vùng hoặc mức phí không hợp lệ.');
         } else {
             $n = (new Shipping())->setZoneFee($zone, $fee);
+            ActivityLog::record('setting', 'update', null, Shipping::ZONES[$zone], 'Đặt phí đồng loạt ' . money($fee) . " cho {$n} phường/xã (" . Shipping::ZONES[$zone] . ')');
             flash('success', 'Đã đặt phí ' . money($fee) . " cho {$n} phường/xã thuộc " . Shipping::ZONES[$zone] . '.');
         }
         redirect('/admin/phi-van-chuyen');

@@ -1,6 +1,11 @@
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h4 mb-0">Đơn <?= e($o['order_code']) ?> <span class="badge text-bg-<?= e(status_color($o['status'])) ?>"><?= e(status_label($o['status'])) ?></span></h1>
-    <a href="<?= url('/admin/don-hang') ?>" class="btn btn-link btn-sm">← Danh sách</a>
+    <div>
+        <?php if (auth_user()['role'] === 'admin'): ?>
+            <a href="<?= url('/admin/nhat-ky?module=order&target_id=' . (int)$o['id']) ?>" class="btn btn-outline-secondary btn-sm me-1">📋 Nhật ký đơn</a>
+        <?php endif; ?>
+        <a href="<?= url('/admin/don-hang') ?>" class="btn btn-link btn-sm">← Danh sách</a>
+    </div>
 </div>
 <div class="row g-4">
     <div class="col-lg-8">

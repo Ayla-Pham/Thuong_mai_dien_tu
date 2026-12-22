@@ -40,7 +40,11 @@ class AdminSupplierController extends AdminController
         if ($d['tax_code'] && !preg_match('/^[0-9-]{8,20}$/', $d['tax_code']))           $errors[] = 'Mã số thuế không hợp lệ.';
         if ($errors) { foreach ($errors as $er) flash('danger', $er); redirect($back); }
 
-        (new Supplier())->save($id, $d);
+        $m = new Supplier();
+        $before = $id ? $m->find($id) : null;
+        $m->save($id, $d);
+        $diff = $before ? ActivityLog::diff($before, $d, ['name', 'phone', 'email', 'address', 'tax_code', 'is_active']) : [];
+        ActivityLog::record('supplier', $id ? 'update' : 'create', $id, $d['name'], ($id ? 'Cập nhật nhà cung cấp ' : 'Thêm nhà cung cấp ') . "«{$d['name']}»", $diff);
         unset($_SESSION['old']);
         flash('success', $id ? 'Đã cập nhật nhà cung cấp.' : 'Đã thêm nhà cung cấp.');
         redirect('/admin/nha-cung-cap');
@@ -49,7 +53,11 @@ class AdminSupplierController extends AdminController
     public function delete(string $id): void
     {
         csrf_verify();
-        flash('success', (new Supplier())->delete((int)$id) ? 'Đã xóa nhà cung cấp.' : 'Nhà cung cấp đã có hóa đơn nhập nên chỉ bị ngừng hợp tác, không xóa.');
+        $m = new Supplier();
+        $before = $m->find((int)$id);
+        $removed = $m->delete((int)$id);
+        if ($before) ActivityLog::record('supplier', 'delete', (int)$id, $before['name'], ($removed ? 'Xóa nhà cung cấp ' : 'Ngừng hợp tác NCC ') . "«{$before['name']}»");
+        flash('success', $removed ? 'Đã xóa nhà cung cấp.' : 'Nhà cung cấp đã có hóa đơn nhập nên chỉ bị ngừng hợp tác, không xóa.');
         redirect('/admin/nha-cung-cap');
     }
 }

@@ -52,9 +52,13 @@ class AdminCouponController extends AdminController
         if ($d['start_date'] && $d['end_date'] && $d['start_date'] > $d['end_date']) $errors[] = 'Ngày bắt đầu phải trước ngày kết thúc.';
         if ($d['discount_type'] === 'fixed') $d['max_discount'] = null;      // trần giảm chỉ áp dụng cho loại %
 
-        if (!$errors && !(new Coupon())->save($id, $d)) $errors[] = 'Mã này đã tồn tại.';
+        $couponModel = new Coupon();
+        $before = $id ? $couponModel->find($id) : null;
+        if (!$errors && !$couponModel->save($id, $d)) $errors[] = 'Mã này đã tồn tại.';
         if ($errors) { foreach ($errors as $er) flash('danger', $er); redirect($back); }
 
+        $diff = $before ? ActivityLog::diff($before, $d, ['code', 'discount_type', 'discount_value', 'max_discount', 'min_order', 'usage_limit', 'start_date', 'end_date', 'is_active']) : [];
+        ActivityLog::record('coupon', $id ? 'update' : 'create', $id, $d['code'], ($id ? 'Cập nhật mã giảm giá ' : 'Thêm mã giảm giá ') . $d['code'], $diff);
         unset($_SESSION['old']);
         flash('success', $id ? 'Đã cập nhật mã giảm giá.' : 'Đã thêm mã giảm giá.');
         redirect('/admin/ma-giam-gia');
@@ -63,7 +67,11 @@ class AdminCouponController extends AdminController
     public function delete(string $id): void
     {
         csrf_verify();
-        flash('success', (new Coupon())->delete((int)$id) ? 'Đã xóa mã giảm giá.' : 'Mã đã được dùng trong đơn hàng nên chỉ bị tắt, không xóa.');
+        $m = new Coupon();
+        $before = $m->find((int)$id);
+        $removed = $m->delete((int)$id);
+        if ($before) ActivityLog::record('coupon', 'delete', (int)$id, $before['code'], ($removed ? 'Xóa mã giảm giá ' : 'Tắt mã giảm giá ') . $before['code']);
+        flash('success', $removed ? 'Đã xóa mã giảm giá.' : 'Mã đã được dùng trong đơn hàng nên chỉ bị tắt, không xóa.');
         redirect('/admin/ma-giam-gia');
     }
 }

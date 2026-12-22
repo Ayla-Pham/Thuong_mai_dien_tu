@@ -17,6 +17,7 @@
             <td><span class="badge text-bg-<?= $s['is_active'] ? 'success' : 'secondary' ?>"><?= $s['is_active'] ? 'Đang hoạt động' : 'Đã khóa' ?></span></td>
             <td class="small"><?= e(date('d/m/Y', strtotime($s['created_at']))) ?></td>
             <td class="text-end text-nowrap">
+                <a class="btn btn-sm btn-outline-secondary" href="<?= url('/admin/nhat-ky?user_id=' . (int)$s['id']) ?>">Nhật ký</a>
                 <a class="btn btn-sm btn-outline-primary" href="<?= url('/admin/nhan-vien/' . (int)$s['id'] . '/sua') ?>">Sửa</a>
                 <form method="post" action="<?= url('/admin/nhan-vien/' . (int)$s['id'] . '/khoa') ?>" class="d-inline"
                       onsubmit="return confirm('<?= $s['is_active'] ? 'Khóa tài khoản này? Nhân viên sẽ không đăng nhập được nữa.' : 'Mở khóa tài khoản này?' ?>')">

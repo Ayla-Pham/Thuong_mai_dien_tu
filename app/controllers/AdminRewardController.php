@@ -71,6 +71,8 @@ class AdminRewardController extends AdminController
         if ($errors) { foreach ($errors as $er) flash('danger', $er); redirect($back); }
 
         $model->save($id, $d);
+        $diff = $old ? ActivityLog::diff($old, $d, ['title', 'discount_type', 'discount_value', 'max_discount', 'min_order', 'points_cost', 'valid_days', 'total_limit', 'per_user_limit', 'is_active']) : [];
+        ActivityLog::record('reward', $id ? 'update' : 'create', $id, $d['title'], ($id ? 'Cập nhật gói đổi điểm ' : 'Thêm gói đổi điểm ') . "«{$d['title']}»", $diff);
         unset($_SESSION['old']);
         flash('success', ($id ? 'Đã cập nhật gói đổi điểm.' : 'Đã thêm gói đổi điểm.') . ' Các mã khách đã đổi trước đó giữ nguyên điều kiện cũ.');
         redirect('/admin/goi-doi-diem');
@@ -79,7 +81,11 @@ class AdminRewardController extends AdminController
     public function delete(string $id): void
     {
         csrf_verify();
-        flash('success', (new LoyaltyReward())->delete((int)$id)
+        $m = new LoyaltyReward();
+        $before = $m->find((int)$id);
+        $removed = $m->delete((int)$id);
+        if ($before) ActivityLog::record('reward', 'delete', (int)$id, $before['title'], ($removed ? 'Xóa gói đổi điểm ' : 'Tắt gói đổi điểm ') . "«{$before['title']}»");
+        flash('success', $removed
             ? 'Đã xóa gói đổi điểm.' : 'Gói đã có khách đổi nên chỉ bị tắt (mã đã phát vẫn dùng được).');
         redirect('/admin/goi-doi-diem');
     }

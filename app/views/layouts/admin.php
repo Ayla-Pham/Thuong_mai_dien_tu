@@ -16,9 +16,12 @@ $pendingReturns = (new OrderReturn())->pendingCount();
 $nav['/admin/tra-hang'] = '↩ Trả hàng' . ($pendingReturns ? ' <span class="badge rounded-pill bg-warning text-dark">' . $pendingReturns . '</span>' : '');
 $nav += ['/admin/khach-hang' => '👥 Khách hàng', '/admin/ma-giam-gia' => '🏷 Mã giảm giá', '/admin/goi-doi-diem' => '🎁 Gói đổi điểm',
         '/admin/thanh-toan' => '💳 Thanh toán', '/admin/phi-van-chuyen' => '📦 Phí giao hàng', '/admin/nha-cung-cap' => '🚚 Nhà cung cấp', '/admin/hoa-don-nhap' => '📥 Hóa đơn nhập'];
-// Mục "Nhân viên" CHỈ hiện cho admin (nhân viên không thấy; server cũng chặn 403 nếu gõ thẳng URL)
+// Mục "Nhân viên" và "Nhật ký" CHỈ hiện cho admin (nhân viên không thấy; server cũng chặn 403 nếu gõ thẳng URL)
 $me = auth_user();
-if ($me['role'] === 'admin') $nav['/admin/nhan-vien'] = '🧑‍💼 Nhân viên';
+if ($me['role'] === 'admin') {
+    $nav['/admin/nhan-vien'] = '🧑‍💼 Nhân viên';
+    $nav['/admin/nhat-ky']   = '📋 Nhật ký';
+}
 // Mục tin nhắn kèm huy hiệu số tin khách chưa được đọc
 $unreadChat = (new Chat())->adminUnreadTotal();
 $nav['/admin/tin-nhan'] ='💬 Tin nhắn' . ($unreadChat ? ' <span class="badge rounded-pill bg-danger">' . $unreadChat . '</span>' : '');

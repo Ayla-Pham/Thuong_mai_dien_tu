@@ -143,6 +143,7 @@ class AdminPurchaseController extends AdminController
             redirect('/admin/hoa-don-nhap/them');
         }
         unset($_SESSION['old'], $_SESSION['old_items']);
+        ActivityLog::record('purchase', 'create', null, $d['invoice_no'], "Lập hóa đơn nhập {$d['invoice_no']} từ NCC «{$sup['name']}» (" . count($items) . " sản phẩm)");
         flash('success', 'Đã lập hóa đơn nhập và cập nhật tồn kho.');
         redirect('/admin/hoa-don-nhap');
     }
@@ -188,7 +189,11 @@ class AdminPurchaseController extends AdminController
     public function cancel(string $id): void
     {
         csrf_verify();
+        $inv = (new PurchaseInvoice())->find((int)$id);
         $err = (new PurchaseInvoice())->cancel((int)$id);
+        if (!$err && $inv) {
+            ActivityLog::record('purchase', 'cancel', (int)$id, $inv['invoice_no'], "Hủy hóa đơn nhập {$inv['invoice_no']} và trừ lại tồn kho");
+        }
         $err ? flash('danger', $err) : flash('success', 'Đã hủy hóa đơn và trừ lại tồn kho.');
         redirect('/admin/hoa-don-nhap/' . (int)$id);
     }
