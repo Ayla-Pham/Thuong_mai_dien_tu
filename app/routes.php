@@ -100,8 +100,6 @@ $router->post('/dang-nhap', 'AuthController@login');
 $router->post('/dang-xuat', 'AuthController@logout');
 $router->get('/quen-mat-khau', 'AuthController@showForgot');
 $router->post('/quen-mat-khau', 'AuthController@sendReset');
-$router->get('/dat-lai-mat-khau', 'AuthController@showReset');
-$router->post('/dat-lai-mat-khau', 'AuthController@doReset');
 $router->get('/tai-khoan', 'AccountController@profile');
 $router->post('/tai-khoan', 'AccountController@updateProfile');
 $router->post('/tai-khoan/doi-mat-khau', 'AccountController@changePassword');
